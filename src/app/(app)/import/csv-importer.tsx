@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { importTransactions } from "@/actions/finance";
+import { repo } from "@/lib/store";
 import { mapRows, parseCSV, type ColumnMapping } from "@/lib/domain/csv";
 import { formatDate } from "@/lib/domain/dates";
 import { formatMoney } from "@/lib/domain/money";
@@ -52,13 +52,11 @@ export function CsvImporter({ accounts }: { accounts: { id: string; name: string
     start(async () => {
       if (!mapped?.rows.length) return;
       setError(null);
-      let inserted = 0;
-      let skipped = 0;
-      for (let i = 0; i < mapped.rows.length; i += 1000) {
-        const r = await importTransactions({ account_id: accountId, rows: mapped.rows.slice(i, i + 1000) });
-        if ("error" in r) return setError(r.error);
-        inserted += r.inserted;
-        skipped += r.skipped;
+      let inserted: number, skipped: number;
+      try {
+        ({ inserted, skipped } = await repo().importTransactions(accountId, mapped.rows));
+      } catch (e) {
+        return setError("Import se nezdařil: " + (e instanceof Error ? e.message : ""));
       }
       setResult(`Importováno ${inserted} transakcí${skipped ? `, ${skipped} už v aplikaci bylo` : ""}.`);
       setRows(null);

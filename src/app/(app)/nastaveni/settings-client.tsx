@@ -1,16 +1,18 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { updateProfile } from "@/actions/finance";
-import { deleteAccount } from "@/actions/auth";
+import { updateProfile, useFormAction } from "@/lib/actions";
+import { localRepo, repo } from "@/lib/store";
+import { CLOUD_ENABLED, supabase } from "@/lib/supabase/client";
 import { CURRENCIES, FieldError, FormError } from "@/components/fields";
 import { usePrivacy } from "@/components/providers";
 import { centsToInput } from "@/lib/domain/money";
 import type { Profile } from "@/lib/types";
 
 export function ProfileForm({ profile }: { profile: Profile }) {
-  const [state, action, pending] = useActionState(updateProfile, undefined);
+  const [state, action, pending] = useFormAction(updateProfile);
   return (
     <form action={action} className="grid grid-cols-2 gap-3">
       <label className="col-span-2">
@@ -83,29 +85,97 @@ export function PrivacySwitch() {
   );
 }
 
+export function AccountSection() {
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    if (CLOUD_ENABLED) supabase().auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
+  }, []);
+  if (!CLOUD_ENABLED)
+    return (
+      <p className="text-sm text-muted">
+        Data jsou uložená jen v tomto prohlížeči. Pro synchronizaci mezi zařízeními lze později zapnout cloud (Supabase) – postup je v README. Data z tohoto zařízení se pak dají přenést.
+      </p>
+    );
+  return (
+    <>
+      <p className="text-sm text-muted">Přihlášen/a jako {email}</p>
+      <button className="btn-ghost w-full" onClick={() => supabase().auth.signOut()}>
+        Odhlásit se
+      </button>
+    </>
+  );
+}
+
+/** V cloudovém režimu nabídne přenos dat, která zůstala v tomto prohlížeči z lokálního režimu. */
+export function CloudMigration() {
+  const [count, setCount] = useState(0);
+  const [state, setState] = useState<"idle" | "busy" | "done" | string>("idle");
+  useEffect(() => {
+    localRepo()
+      .queryTransactions({})
+      .then((t) => setCount(t.length))
+      .catch(() => {});
+  }, []);
+  if (count === 0 && state !== "done") return null;
+  const migrate = async () => {
+    setState("busy");
+    try {
+      await repo().restoreBackup(await localRepo().exportBackup());
+      setState("done");
+    } catch (e) {
+      setState(e instanceof Error ? e.message : "Přenos se nezdařil.");
+    }
+  };
+  return (
+    <section className="card space-y-3 p-4">
+      <h2 className="font-semibold">Data z tohoto zařízení</h2>
+      {state === "done" ? (
+        <p className="rounded-xl bg-income/10 p-3 text-sm">Hotovo – data jsou v cloudu. Kopie v prohlížeči zůstala jako záloha.</p>
+      ) : (
+        <>
+          <p className="text-sm text-muted">V tomto prohlížeči je {count} transakcí z režimu bez účtu. Můžeš je přenést do cloudu (jen do prázdného účtu).</p>
+          <button className="btn-primary w-full" disabled={state === "busy"} onClick={migrate}>
+            {state === "busy" ? "Přenáším…" : "Přenést do cloudu"}
+          </button>
+          {state !== "idle" && state !== "busy" && <p className="text-sm text-expense">{state}</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function DeleteAccount() {
-  const [confirm, setConfirm] = useState("");
+  const router = useRouter();
+  const [confirmText, setConfirm] = useState("");
   const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const label = CLOUD_ENABLED ? "Smazat účet a všechna data" : "Smazat všechna data v tomto zařízení";
   if (!open)
     return (
       <button className="w-full text-sm font-semibold text-expense underline" onClick={() => setOpen(true)}>
-        Smazat účet a všechna data
+        {label}
       </button>
     );
+  const run = async () => {
+    setPending(true);
+    await repo().deleteAll();
+    if (CLOUD_ENABLED) location.replace("/registrace/?smazano=1");
+    else router.replace("/onboarding");
+  };
   return (
-    <form action={deleteAccount} className="space-y-2 rounded-xl border border-expense/40 p-3">
+    <div className="space-y-2 rounded-xl border border-expense/40 p-3">
       <p className="text-sm">
-        Tímto <strong>nevratně</strong> smažeš účet, všechny transakce, účty a kategorie. Pro jistotu si nejdřív stáhni export. Pro potvrzení napiš <strong>SMAZAT</strong>.
+        Tímto <strong>nevratně</strong> smažeš {CLOUD_ENABLED ? "účet, " : ""}všechny transakce, účty a kategorie. Pro jistotu si nejdřív stáhni zálohu. Pro potvrzení napiš <strong>SMAZAT</strong>.
       </p>
-      <input className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-label="Potvrzení" />
+      <input className="input" value={confirmText} onChange={(e) => setConfirm(e.target.value)} aria-label="Potvrzení" />
       <div className="flex gap-2">
-        <button className="btn flex-1 bg-expense text-white" disabled={confirm !== "SMAZAT"}>
+        <button className="btn flex-1 bg-expense text-white" disabled={confirmText !== "SMAZAT" || pending} onClick={run}>
           Smazat vše
         </button>
         <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>
           Zrušit
         </button>
       </div>
-    </form>
+    </div>
   );
 }

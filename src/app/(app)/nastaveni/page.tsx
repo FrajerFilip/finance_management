@@ -1,12 +1,15 @@
+"use client";
+
 import { PageHeader } from "@/components/header";
-import { getProfile, getSession } from "@/lib/data";
-import { signOut } from "@/actions/auth";
-import { ProfileForm, ThemeSwitch, PrivacySwitch, DeleteAccount } from "./settings-client";
+import { Skeleton } from "@/components/app-shell";
+import { BackupPanel } from "@/components/backup";
+import { useQuery } from "@/lib/store";
+import { CLOUD_ENABLED } from "@/lib/supabase/client";
+import { AccountSection, CloudMigration, DeleteAccount, PrivacySwitch, ProfileForm, ThemeSwitch } from "./settings-client";
 
-export const metadata = { title: "Nastavení" };
-
-export default async function SettingsPage() {
-  const [profile, { user }] = await Promise.all([getProfile(), getSession()]);
+export default function SettingsPage() {
+  const { data: profile } = useQuery((r) => r.getProfile(), []);
+  if (!profile) return <Skeleton />;
   return (
     <>
       <PageHeader title="Nastavení" back="/vice" />
@@ -20,12 +23,14 @@ export default async function SettingsPage() {
           <ThemeSwitch />
           <PrivacySwitch />
         </section>
+        <section className="card p-4" id="zaloha">
+          <h2 className="mb-3 font-semibold">Záloha a export</h2>
+          <BackupPanel />
+        </section>
+        {CLOUD_ENABLED && <CloudMigration />}
         <section className="card space-y-3 p-4">
-          <h2 className="font-semibold">Účet</h2>
-          <p className="text-sm text-muted">Přihlášen jako {user.email}</p>
-          <form action={signOut}>
-            <button className="btn-ghost w-full">Odhlásit se</button>
-          </form>
+          <h2 className="font-semibold">{CLOUD_ENABLED ? "Účet" : "Úložiště"}</h2>
+          <AccountSection />
           <DeleteAccount />
         </section>
       </div>

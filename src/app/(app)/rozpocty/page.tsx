@@ -1,8 +1,6 @@
 import { PageHeader } from "@/components/header";
 import { EmptyState } from "@/components/empty-state";
 
-export const metadata = { title: "Rozpočty" };
-
 export default function BudgetsPage() {
   return (
     <>

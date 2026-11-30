@@ -1,0 +1,310 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { importHashes } from "../domain/csv";
+import { dueOccurrences, nextOccurrence } from "../domain/recurring";
+import type { Account, Category, Profile, Recurring, Transaction } from "../types";
+import { BACKUP_VERSION, type Backup, type Repo, type TxFilter } from "./repo";
+
+const num = <T extends { amount: number }>(x: T): T => ({ ...x, amount: Number(x.amount) });
+const CHUNK = 500;
+
+function check<T>(res: { data: T; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data;
+}
+
+/** Úložiště v Supabase. Bezpečnost zajišťují RLS politiky v databázi. */
+export class CloudRepo implements Repo {
+  readonly kind = "cloud" as const;
+  private listeners = new Set<() => void>();
+
+  constructor(private sb: SupabaseClient) {}
+
+  subscribe(cb: () => void) {
+    this.listeners.add(cb);
+    return () => void this.listeners.delete(cb);
+  }
+  private changed() {
+    this.listeners.forEach((l) => l());
+  }
+
+  private async uid(): Promise<string> {
+    const { data } = await this.sb.auth.getSession();
+    const id = data.session?.user.id;
+    if (!id) throw new Error("Nejsi přihlášený/á.");
+    return id;
+  }
+
+  // ---------- Profil ----------
+  async getProfile(): Promise<Profile> {
+    const id = await this.uid();
+    const data = check(await this.sb.from("profiles").select("*").eq("id", id).maybeSingle());
+    if (data) return { ...data, monthly_income: data.monthly_income == null ? null : Number(data.monthly_income), monthly_budget: data.monthly_budget == null ? null : Number(data.monthly_budget) };
+    return check(await this.sb.from("profiles").insert({ id }).select("*").single())!;
+  }
+
+  async completeOnboarding(v: Parameters<Repo["completeOnboarding"]>[0]) {
+    const id = await this.uid();
+    const { count } = await this.sb.from("accounts").select("id", { count: "exact", head: true });
+    if (!count) check(await this.sb.from("accounts").insert({ user_id: id, name: v.account_name, type: v.account_type, initial_balance: v.initial_balance, currency: v.currency }));
+    check(await this.sb.from("profiles").upsert({ id, currency: v.currency, monthly_income: v.monthly_income, monthly_budget: v.monthly_budget, onboarded_at: new Date().toISOString() }));
+    this.changed();
+  }
+
+  async updateProfile(patch: Parameters<Repo["updateProfile"]>[0]) {
+    check(await this.sb.from("profiles").update(patch).eq("id", await this.uid()));
+    this.changed();
+  }
+
+  // ---------- Účty ----------
+  async listAccounts(opts: { includeArchived?: boolean } = {}) {
+    let q = this.sb.from("accounts").select("*").order("sort_order").order("created_at");
+    if (!opts.includeArchived) q = q.eq("archived", false);
+    const [accounts, balances] = await Promise.all([q, this.sb.from("account_balances").select("account_id, balance")]);
+    const map = new Map((check(balances) ?? []).map((b) => [b.account_id as string, Number(b.balance)]));
+    return (check(accounts) as Account[]).map((a) => ({ ...a, initial_balance: Number(a.initial_balance), balance: map.get(a.id) ?? Number(a.initial_balance) }));
+  }
+
+  async saveAccount(id: string | null, data: Parameters<Repo["saveAccount"]>[1]) {
+    if (id) check(await this.sb.from("accounts").update(data).eq("id", id));
+    else check(await this.sb.from("accounts").insert({ ...data, user_id: await this.uid() }));
+    this.changed();
+  }
+
+  async setAccountArchived(id: string, archived: boolean) {
+    check(await this.sb.from("accounts").update({ archived }).eq("id", id));
+    this.changed();
+  }
+
+  // ---------- Kategorie ----------
+  async listCategories() {
+    const data = check(await this.sb.from("categories").select("*")) as Category[];
+    return data.sort((a, b) => a.name.localeCompare(b.name, "cs"));
+  }
+
+  async saveCategory(id: string | null, data: Parameters<Repo["saveCategory"]>[1]) {
+    if (data.parent_id) {
+      const parent = check(await this.sb.from("categories").select("type, parent_id").eq("id", data.parent_id).single())!;
+      if (parent.parent_id) throw new Error("Podkategorie může být jen pod hlavní kategorií.");
+      data = { ...data, type: parent.type };
+    }
+    if (id) check(await this.sb.from("categories").update(data).eq("id", id));
+    else check(await this.sb.from("categories").insert({ ...data, user_id: await this.uid() }));
+    this.changed();
+  }
+
+  async setCategoryArchived(id: string, archived: boolean) {
+    check(await this.sb.from("categories").update({ archived }).or(`id.eq.${id},parent_id.eq.${id}`));
+    this.changed();
+  }
+
+  // ---------- Transakce ----------
+  async queryTransactions(f: TxFilter) {
+    let q = this.sb.from("transactions").select("*");
+    if (f.from) q = q.gte("date", f.from);
+    if (f.to) q = q.lte("date", f.to);
+    if (f.type) q = q.eq("type", f.type);
+    if (f.accountId) q = q.or(`account_id.eq.${f.accountId},transfer_account_id.eq.${f.accountId}`);
+    if (f.categoryIds) q = q.in("category_id", f.categoryIds);
+    if (f.min != null) q = q.gte("amount", f.min);
+    if (f.max != null) q = q.lte("amount", f.max);
+    if (f.q) q = q.ilike("note", `%${f.q.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
+    q = q.order("date", { ascending: false }).order("created_at", { ascending: false });
+    const limit = f.limit ?? 10000;
+    const out: Transaction[] = [];
+    for (let from = 0; from < limit; from += 1000) {
+      const page = check(await q.range(from, Math.min(from + 999, limit - 1))) as Transaction[];
+      out.push(...page.map(num));
+      if (page.length < 1000) break;
+    }
+    return out;
+  }
+
+  async getTransaction(id: string) {
+    const data = check(await this.sb.from("transactions").select("*").eq("id", id).maybeSingle());
+    return data ? num(data as Transaction) : null;
+  }
+
+  async saveTransaction(id: string | null, v: Parameters<Repo["saveTransaction"]>[1], repeat: Parameters<Repo["saveTransaction"]>[2], today: string) {
+    const user_id = await this.uid();
+    if (id) {
+      check(await this.sb.from("transactions").update(v).eq("id", id));
+    } else if (repeat === "none") {
+      check(await this.sb.from("transactions").insert({ ...v, user_id }));
+    } else {
+      const { date, ...template } = v;
+      const rule = { frequency: repeat, interval_count: 1, start_date: date };
+      const rec = check(await this.sb.from("recurring").insert({ ...template, user_id, ...rule, next_date: date }).select("id").single())!;
+      if (date <= today) {
+        check(await this.sb.from("transactions").insert({ ...v, user_id, recurring_id: rec.id }));
+        check(await this.sb.from("recurring").update({ next_date: nextOccurrence(date, rule) }).eq("id", rec.id));
+      }
+    }
+    this.changed();
+  }
+
+  async deleteTransaction(id: string) {
+    check(await this.sb.from("transactions").delete().eq("id", id));
+    this.changed();
+  }
+
+  // ---------- Opakované ----------
+  async listRecurring() {
+    const data = check(await this.sb.from("recurring").select("*").order("active", { ascending: false }).order("next_date")) as Recurring[];
+    return data.map(num);
+  }
+
+  async setRecurringActive(id: string, active: boolean, today: string) {
+    const patch: { active: boolean; next_date?: string } = { active };
+    if (active) {
+      const r = check(await this.sb.from("recurring").select("*").eq("id", id).single()) as Recurring;
+      let d = r.next_date;
+      while (d < today) d = nextOccurrence(d, r);
+      patch.next_date = d;
+    }
+    check(await this.sb.from("recurring").update(patch).eq("id", id));
+    this.changed();
+  }
+
+  async deleteRecurring(id: string) {
+    check(await this.sb.from("recurring").delete().eq("id", id));
+    this.changed();
+  }
+
+  async materializeRecurring(today: string) {
+    const user_id = await this.uid();
+    const due = check(await this.sb.from("recurring").select("*").eq("active", true).lte("next_date", today)) as Recurring[];
+    let created = 0;
+    for (const r of due) {
+      const { dates, nextDate, finished } = dueOccurrences(r.next_date, r, today);
+      if (dates.length) {
+        const rows = dates.map((date) => ({
+          user_id,
+          account_id: r.account_id,
+          transfer_account_id: r.transfer_account_id,
+          category_id: r.type === "transfer" ? null : r.category_id,
+          type: r.type,
+          amount: r.amount,
+          date,
+          note: r.note,
+          recurring_id: r.id,
+        }));
+        // Unikátní index (recurring_id, date) brání duplicitám i při souběhu dvou zařízení.
+        const { error } = await this.sb.from("transactions").upsert(rows, { onConflict: "recurring_id,date", ignoreDuplicates: true });
+        if (error) continue;
+        created += rows.length;
+      }
+      await this.sb.from("recurring").update({ next_date: nextDate, active: !finished }).eq("id", r.id).eq("next_date", r.next_date);
+    }
+    if (created) this.changed();
+    return created;
+  }
+
+  // ---------- Import / záloha ----------
+  async importTransactions(accountId: string, rows: Parameters<Repo["importTransactions"]>[1]) {
+    const user_id = await this.uid();
+    const hashes = importHashes(accountId, rows);
+    let inserted = 0;
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      const records = rows.slice(i, i + CHUNK).map((r, j) => ({ ...r, user_id, account_id: accountId, import_hash: hashes[i + j] }));
+      const data = check(await this.sb.from("transactions").upsert(records, { onConflict: "user_id,import_hash", ignoreDuplicates: true }).select("id"));
+      inserted += data?.length ?? 0;
+    }
+    this.changed();
+    return { inserted, skipped: rows.length - inserted };
+  }
+
+  async exportBackup(): Promise<Backup> {
+    const [profile, accounts, categories, transactions, recurring] = await Promise.all([
+      this.getProfile(),
+      this.listAccounts({ includeArchived: true }),
+      this.listCategories(),
+      this.queryTransactions({ limit: 1_000_000 }),
+      this.listRecurring(),
+    ]);
+    const { id: _id, ...p } = profile;
+    return {
+      app: "finance",
+      version: BACKUP_VERSION,
+      exported_at: new Date().toISOString(),
+      profile: p,
+      accounts: accounts.map(({ balance: _b, ...a }) => a),
+      categories,
+      transactions,
+      recurring,
+    };
+  }
+
+  /**
+   * Nahraje zálohu (např. data z lokálního režimu) do cloudu.
+   * Kvůli bezpečí jen do účtu, který ještě nemá žádné transakce ani účty.
+   */
+  async restoreBackup(b: Backup) {
+    const user_id = await this.uid();
+    const { count: txCount } = await this.sb.from("transactions").select("id", { count: "exact", head: true });
+    const { count: accCount } = await this.sb.from("accounts").select("id", { count: "exact", head: true });
+    if ((txCount ?? 0) > 0 || (accCount ?? 0) > 1) throw new Error("Cloudový účet už obsahuje data. Přenos je možný jen do prázdného účtu.");
+
+    // Prázdný účet: smažeme výchozí kategorie a případný účet z onboardingu, nahradíme je zálohou.
+    check(await this.sb.from("accounts").delete().eq("user_id", user_id));
+    check(await this.sb.from("categories").delete().eq("user_id", user_id));
+    const ins = async (table: string, rows: object[]) => {
+      for (let i = 0; i < rows.length; i += CHUNK) check(await this.sb.from(table).insert(rows.slice(i, i + CHUNK).map((r) => ({ ...r, user_id }))));
+    };
+    // Nová ID – stejnou zálohu tak jde nahrát i do jiného účtu bez kolize klíčů.
+    const ids = new Map<string, string>();
+    const map = (id: string | null | undefined) => (id ? (ids.get(id) ?? (ids.set(id, crypto.randomUUID()), ids.get(id)!)) : null);
+    const pick = <T extends object>(o: T, keys: (keyof T)[]) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+    const cats = b.categories.map((c) => ({ ...pick(c, ["name", "type", "icon", "color", "archived"]), id: map(c.id), parent_id: map(c.parent_id) }));
+    await ins("categories", cats.filter((c) => !c.parent_id));
+    await ins("categories", cats.filter((c) => c.parent_id));
+    await ins(
+      "accounts",
+      b.accounts.map((a) => ({ ...pick(a, ["name", "type", "initial_balance", "currency", "color", "archived", "sort_order"]), id: map(a.id) })),
+    );
+    await ins(
+      "recurring",
+      b.recurring.map((r) => ({
+        ...pick(r, ["type", "amount", "note", "frequency", "interval_count", "start_date", "next_date", "end_date", "active"]),
+        id: map(r.id),
+        account_id: map(r.account_id),
+        transfer_account_id: map(r.transfer_account_id),
+        category_id: map(r.category_id),
+      })),
+    );
+    // Otisky importu závisí na ID účtu – přepočítáme je, aby deduplikace fungovala dál.
+    const newHash = new Map<string, string>();
+    const imported = b.transactions.filter((t) => (t as { import_hash?: string | null }).import_hash);
+    for (const accId of new Set(imported.map((t) => t.account_id))) {
+      const group = imported.filter((t) => t.account_id === accId).sort((x, y) => x.created_at.localeCompare(y.created_at));
+      const hashes = importHashes(map(accId)!, group.map((t) => ({ date: t.date, amount: Number(t.amount), type: t.type as "income" | "expense", note: t.note })));
+      group.forEach((t, i) => newHash.set(t.id, hashes[i]));
+    }
+    await ins(
+      "transactions",
+      b.transactions.map((t) => ({
+        ...pick(t, ["type", "amount", "date", "note", "created_at"]),
+        import_hash: newHash.get(t.id) ?? null,
+        id: map(t.id),
+        account_id: map(t.account_id),
+        transfer_account_id: map(t.transfer_account_id),
+        category_id: map(t.category_id),
+        recurring_id: map(t.recurring_id),
+      })),
+    );
+    check(await this.sb.from("profiles").upsert({ id: user_id, currency: b.profile.currency, monthly_income: b.profile.monthly_income, monthly_budget: b.profile.monthly_budget, onboarded_at: b.profile.onboarded_at ?? new Date().toISOString() }));
+    this.changed();
+  }
+
+  async deleteAll() {
+    check(await this.sb.rpc("delete_my_account"));
+    // Uživatel už na serveru neexistuje (odhlášení přes API by skončilo 403) –
+    // zahodíme jen uloženou session; stránka se pak načte znovu.
+    for (const c of document.cookie.split(";")) {
+      const name = c.split("=")[0].trim();
+      if (name.startsWith("sb-")) document.cookie = `${name}=; Max-Age=0; path=/`;
+    }
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("sb-"))
+      .forEach((k) => localStorage.removeItem(k));
+  }
+}

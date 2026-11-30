@@ -1,31 +1,48 @@
+"use client";
+
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/header";
 import { TransactionForm } from "@/components/tx-form";
 import { EmptyState } from "@/components/empty-state";
-import { getAccounts, getCategories, getSession, normalizeTx } from "@/lib/data";
+import { Skeleton } from "@/components/app-shell";
+import { useQuery } from "@/lib/store";
 import { todayISO } from "@/lib/domain/dates";
 import type { Transaction } from "@/lib/types";
 
-export const metadata = { title: "Nová transakce" };
+export default function NewTransactionPage() {
+  return (
+    <Suspense fallback={<Skeleton />}>
+      <NewTransaction />
+    </Suspense>
+  );
+}
 
-export default async function NewTransactionPage({ searchParams }: { searchParams: Promise<{ z?: string; typ?: string }> }) {
-  const { z, typ } = await searchParams;
-  const { supabase } = await getSession();
-  const [accounts, categories] = await Promise.all([getAccounts(), getCategories()]);
-  let initial: Partial<Transaction> | undefined;
-  if (z && /^[0-9a-f-]{36}$/i.test(z)) {
-    const { data } = await supabase.from("transactions").select("*").eq("id", z).maybeSingle();
-    // Duplikace: vše stejné, jen dnešní datum.
-    if (data) initial = { ...normalizeTx(data as Transaction), date: todayISO() };
-  } else if (typ === "income" || typ === "transfer") {
-    initial = { type: typ };
-  }
+function NewTransaction() {
+  const sp = useSearchParams();
+  const z = sp.get("z");
+  const typ = sp.get("typ");
+  const today = todayISO();
+  // Bez sledování změn – formulář se nemá přenačítat uprostřed psaní.
+  const { data } = useQuery(
+    async (r) => {
+      const [accounts, categories, src] = await Promise.all([r.listAccounts(), r.listCategories(), z ? r.getTransaction(z) : null]);
+      let initial: Partial<Transaction> | undefined;
+      if (src) initial = { ...src, date: today }; // duplikace: vše stejné, jen dnešní datum
+      else if (typ === "income" || typ === "transfer") initial = { type: typ };
+      return { accounts, categories, initial };
+    },
+    [z, typ],
+  );
   return (
     <>
       <PageHeader title={z ? "Duplikovat transakci" : "Nová transakce"} back="/" />
-      {accounts.length === 0 ? (
+      {!data ? (
+        <Skeleton />
+      ) : data.accounts.length === 0 ? (
         <EmptyState icon="🏦" title="Nejdřív si založ účet" href="/ucty" cta="Přidat účet" />
       ) : (
-        <TransactionForm accounts={accounts} categories={categories} today={todayISO()} initial={initial} />
+        <TransactionForm key={z ?? "new"} accounts={data.accounts} categories={data.categories} today={today} initial={data.initial} />
       )}
     </>
   );

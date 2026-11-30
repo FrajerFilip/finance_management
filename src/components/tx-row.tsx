@@ -6,7 +6,7 @@ import { Money } from "./money";
 export function TxRow({ view, currency }: { view: TxView; currency: string }) {
   const { tx } = view;
   return (
-    <Link href={`/transakce/${tx.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+    <Link href={`/transakce/upravit?id=${tx.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg" style={{ background: view.color + "22" }} aria-hidden>
         {view.icon}
       </span>

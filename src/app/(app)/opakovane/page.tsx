@@ -1,23 +1,24 @@
+"use client";
+
 import { PageHeader } from "@/components/header";
 import { EmptyState } from "@/components/empty-state";
 import { Money } from "@/components/money";
-import { getAccounts, getCategories, getProfile, getSession } from "@/lib/data";
+import { Skeleton } from "@/components/app-shell";
+import { useQuery } from "@/lib/store";
 import { formatDate } from "@/lib/domain/dates";
 import { FREQUENCY_LABELS } from "@/lib/domain/recurring";
-import type { Recurring } from "@/lib/types";
 import { RecurringActions } from "./recurring-actions";
 
-export const metadata = { title: "Opakované platby" };
-
-export default async function RecurringPage() {
-  const { supabase } = await getSession();
-  const [profile, accounts, categories, { data }] = await Promise.all([
-    getProfile(),
-    getAccounts({ includeArchived: true }),
-    getCategories(),
-    supabase.from("recurring").select("*").order("active", { ascending: false }).order("next_date"),
-  ]);
-  const items = ((data ?? []) as Recurring[]).map((r) => ({ ...r, amount: Number(r.amount) }));
+export default function RecurringPage() {
+  const { data } = useQuery(
+    async (r) => {
+      const [profile, accounts, categories, items] = await Promise.all([r.getProfile(), r.listAccounts({ includeArchived: true }), r.listCategories(), r.listRecurring()]);
+      return { profile, accounts, categories, items };
+    },
+    [],
+  );
+  if (!data) return <Skeleton />;
+  const { profile, accounts, categories, items } = data;
   const cat = new Map(categories.map((c) => [c.id, c]));
   const acc = new Map(accounts.map((a) => [a.id, a.name]));
   return (

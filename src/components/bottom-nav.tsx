@@ -14,7 +14,7 @@ const items = [
 export function BottomNav() {
   const path = usePathname();
   // Na formuláři transakce navigaci skryjeme, ať nezakrývá tlačítko Uložit.
-  if (/^\/transakce\/(nova|[0-9a-f-]{36})$/.test(path)) return null;
+  if (path === "/transakce/nova" || path === "/transakce/upravit") return null;
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const link = (i: (typeof items)[number]) => (
     <Link

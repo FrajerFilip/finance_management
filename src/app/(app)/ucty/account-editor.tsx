@@ -1,15 +1,16 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { saveAccount, setAccountArchived } from "@/actions/finance";
+import { saveAccount, useFormAction } from "@/lib/actions";
+import { repo } from "@/lib/store";
 import { AccountTypeSelect, ColorPicker, FieldError, FormError } from "@/components/fields";
 import { centsToInput } from "@/lib/domain/money";
 import type { AccountWithBalance } from "@/lib/types";
 
-export function AccountEditor({ account, label, balance }: { account?: AccountWithBalance; label?: string; currency: string; balance?: React.ReactNode }) {
+export function AccountEditor({ account, label, balance }: { account?: AccountWithBalance; label?: string; balance?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState(saveAccount, undefined);
+  const [state, action, pending] = useFormAction(saveAccount);
   useEffect(() => {
     if (state?.ok) setOpen(false);
   }, [state]);
@@ -67,7 +68,7 @@ export function AccountEditor({ account, label, balance }: { account?: AccountWi
             </button>
           </div>
           {account && (
-            <button type="button" className="text-sm font-semibold text-muted underline" onClick={() => setAccountArchived(account.id, !account.archived)}>
+            <button type="button" className="text-sm font-semibold text-muted underline" onClick={() => repo().setAccountArchived(account.id, !account.archived)}>
               {account.archived ? "Obnovit účet" : "Archivovat účet (transakce zůstanou)"}
             </button>
           )}

@@ -2,7 +2,7 @@
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
-import { deleteTransaction } from "@/actions/finance";
+import { repo } from "@/lib/store";
 import type { TxView } from "@/lib/lookup";
 import { Money } from "./money";
 import { TxRow } from "./tx-row";
@@ -28,7 +28,7 @@ export function TxList({ groups, currency, initialDelete }: { groups: DayGroup[]
     startTransition(async () => {
       removeOptimistic(id);
       try {
-        await deleteTransaction(id);
+        await repo().deleteTransaction(id);
       } catch {
         setHiddenIds((h) => h.filter((x) => x !== id));
         setError("Smazání se nezdařilo.");
@@ -61,7 +61,7 @@ export function TxList({ groups, currency, initialDelete }: { groups: DayGroup[]
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
-      if (pendingRef.current) deleteTransaction(pendingRef.current.id).catch(() => {});
+      if (pendingRef.current) repo().deleteTransaction(pendingRef.current.id).catch(() => {});
     },
     [],
   );

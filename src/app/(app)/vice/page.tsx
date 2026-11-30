@@ -2,14 +2,12 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/header";
 
-export const metadata = { title: "Více" };
-
 const links = [
   { href: "/ucty", icon: "🏦", label: "Účty", text: "Zůstatky, nové účty, archiv" },
   { href: "/kategorie", icon: "🏷️", label: "Kategorie", text: "Vlastní kategorie a podkategorie" },
   { href: "/opakovane", icon: "🔁", label: "Opakované platby", text: "Nájem, výplata, předplatné" },
   { href: "/import", icon: "📥", label: "Import z banky", text: "Nahrát výpis v CSV" },
-  { href: "/api/export", icon: "📤", label: "Export dat", text: "Stáhnout vše jako CSV", prefetch: false },
+  { href: "/nastaveni#zaloha", icon: "💾", label: "Záloha a export", text: "Stáhnout zálohu, export do CSV" },
   { href: "/nastaveni", icon: "⚙️", label: "Nastavení", text: "Měna, vzhled, soukromí, účet" },
 ];
 
@@ -20,7 +18,7 @@ export default function MorePage() {
       <ul className="card divide-y divide-line overflow-hidden">
         {links.map((l) => (
           <li key={l.href}>
-            <Link href={l.href} prefetch={l.prefetch} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2">
+            <Link href={l.href} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2">
               <span className="text-2xl" aria-hidden>
                 {l.icon}
               </span>

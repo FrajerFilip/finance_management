@@ -1,0 +1,128 @@
+import type { Account, AccountType, AccountWithBalance, Category, CategoryType, Profile, Recurring, RecurringFrequency, Transaction, TransactionType } from "../types";
+import type { ImportedRow } from "../domain/csv";
+
+/**
+ * Společné rozhraní úložiště. Implementace:
+ *  - LocalRepo  – data v prohlížeči (IndexedDB), výchozí, bez serveru
+ *  - CloudRepo  – Supabase (zapne se doplněním klíčů do .env)
+ * UI pracuje jen s tímto rozhraním, takže mezi režimy nejde žádný rozdíl.
+ */
+export interface Repo {
+  readonly kind: "local" | "cloud";
+  subscribe(cb: () => void): () => void;
+
+  getProfile(): Promise<Profile>;
+  completeOnboarding(v: OnboardingInput): Promise<void>;
+  updateProfile(patch: Partial<Pick<Profile, "currency" | "monthly_income" | "monthly_budget">>): Promise<void>;
+
+  listAccounts(opts?: { includeArchived?: boolean }): Promise<AccountWithBalance[]>;
+  saveAccount(id: string | null, data: AccountInput): Promise<void>;
+  setAccountArchived(id: string, archived: boolean): Promise<void>;
+
+  listCategories(): Promise<Category[]>;
+  saveCategory(id: string | null, data: CategoryInput): Promise<void>;
+  setCategoryArchived(id: string, archived: boolean): Promise<void>;
+
+  queryTransactions(f: TxFilter): Promise<Transaction[]>;
+  getTransaction(id: string): Promise<Transaction | null>;
+  saveTransaction(id: string | null, data: TxInput, repeat: RecurringFrequency | "none", today: string): Promise<void>;
+  deleteTransaction(id: string): Promise<void>;
+
+  listRecurring(): Promise<Recurring[]>;
+  setRecurringActive(id: string, active: boolean, today: string): Promise<void>;
+  deleteRecurring(id: string): Promise<void>;
+  /** Zapíše splatné výskyty opakovaných transakcí do `today` včetně. */
+  materializeRecurring(today: string): Promise<number>;
+
+  importTransactions(accountId: string, rows: ImportedRow[]): Promise<{ inserted: number; skipped: number }>;
+
+  exportBackup(): Promise<Backup>;
+  /** Obnoví zálohu. Lokálně nahradí vše; v cloudu jen do prázdného účtu. */
+  restoreBackup(b: Backup): Promise<void>;
+  deleteAll(): Promise<void>;
+}
+
+export interface OnboardingInput {
+  currency: string;
+  account_name: string;
+  account_type: AccountType;
+  initial_balance: number;
+  monthly_income: number | null;
+  monthly_budget: number | null;
+}
+
+export interface AccountInput {
+  name: string;
+  type: AccountType;
+  initial_balance: number;
+  color: string;
+}
+
+export interface CategoryInput {
+  name: string;
+  type: CategoryType;
+  parent_id: string | null;
+  icon: string;
+  color: string;
+}
+
+export interface TxInput {
+  type: TransactionType;
+  amount: number;
+  account_id: string;
+  transfer_account_id: string | null;
+  category_id: string | null;
+  date: string;
+  note: string;
+}
+
+export interface TxFilter {
+  from?: string;
+  to?: string;
+  type?: TransactionType;
+  accountId?: string;
+  categoryIds?: string[];
+  min?: number;
+  max?: number;
+  q?: string;
+  limit?: number;
+}
+
+export const BACKUP_VERSION = 1;
+
+export interface Backup {
+  app: "finance";
+  version: number;
+  exported_at: string;
+  profile: Omit<Profile, "id">;
+  accounts: Account[];
+  categories: Category[];
+  transactions: Transaction[];
+  recurring: Recurring[];
+}
+
+export function isBackup(x: unknown): x is Backup {
+  const b = x as Backup;
+  return !!b && b.app === "finance" && typeof b.version === "number" && Array.isArray(b.accounts) && Array.isArray(b.categories) && Array.isArray(b.transactions) && Array.isArray(b.recurring);
+}
+
+/** Filtrování v paměti (lokální režim) – stejná sémantika jako dotaz do Supabase. */
+export function matchesFilter(t: Transaction, f: TxFilter): boolean {
+  if (f.from && t.date < f.from) return false;
+  if (f.to && t.date > f.to) return false;
+  if (f.type && t.type !== f.type) return false;
+  if (f.accountId && t.account_id !== f.accountId && t.transfer_account_id !== f.accountId) return false;
+  if (f.categoryIds && (!t.category_id || !f.categoryIds.includes(t.category_id))) return false;
+  if (f.min != null && t.amount < f.min) return false;
+  if (f.max != null && t.amount > f.max) return false;
+  if (f.q && !t.note.toLocaleLowerCase("cs").includes(f.q.toLocaleLowerCase("cs"))) return false;
+  return true;
+}
+
+export function compareTx(a: Transaction, b: Transaction): number {
+  return a.date < b.date ? 1 : a.date > b.date ? -1 : a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0;
+}
+
+export function uuid(): string {
+  return crypto.randomUUID();
+}

@@ -1,11 +1,13 @@
+"use client";
+
 import { PageHeader } from "@/components/header";
-import { getCategories } from "@/lib/data";
+import { Skeleton } from "@/components/app-shell";
+import { useQuery } from "@/lib/store";
 import { CategoryEditor } from "./category-editor";
 
-export const metadata = { title: "Kategorie" };
-
-export default async function CategoriesPage() {
-  const categories = await getCategories();
+export default function CategoriesPage() {
+  const { data: categories } = useQuery((r) => r.listCategories(), []);
+  if (!categories) return <Skeleton />;
   const active = categories.filter((c) => !c.archived);
   const archived = categories.filter((c) => c.archived && !c.parent_id);
   const section = (type: "expense" | "income", title: string) => {

@@ -1,11 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
-import { completeOnboarding } from "@/actions/finance";
+import { completeOnboarding, useFormAction } from "@/lib/actions";
 import { AccountTypeSelect, CURRENCIES, FieldError, FormError } from "@/components/fields";
 
 export function OnboardingForm() {
-  const [state, action, pending] = useActionState(completeOnboarding, undefined);
+  const [state, action, pending] = useFormAction(completeOnboarding);
   return (
     <form action={action} className="space-y-6">
       <section className="card space-y-3 p-4">

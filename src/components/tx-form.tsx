@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Copy, Trash2 } from "lucide-react";
-import { saveTransaction } from "@/actions/finance";
+import { saveTransaction, useFormAction } from "@/lib/actions";
 import { FieldError, FormError } from "./fields";
 import { centsToInput } from "@/lib/domain/money";
 import { FREQUENCY_LABELS } from "@/lib/domain/recurring";
@@ -25,7 +25,7 @@ const TYPES: { v: TransactionType; l: string }[] = [
 ];
 
 export function TransactionForm({ accounts, categories, today, initial, editId, back = "home" }: Props) {
-  const [state, action, pending] = useActionState(saveTransaction, undefined);
+  const [state, action, pending] = useFormAction(saveTransaction);
   const [type, setType] = useState<TransactionType>(initial?.type ?? "expense");
   const [categoryId, setCategoryId] = useState<string | null>(initial?.category_id ?? null);
   const [accountId, setAccountId] = useState(initial?.account_id ?? accounts[0]?.id ?? "");

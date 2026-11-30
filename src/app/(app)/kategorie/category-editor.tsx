@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { saveCategory, setCategoryArchived } from "@/actions/finance";
+import { saveCategory, useFormAction } from "@/lib/actions";
+import { repo } from "@/lib/store";
 import { ColorPicker, FieldError, FormError } from "@/components/fields";
 import type { Category, CategoryType } from "@/lib/types";
 
@@ -10,7 +11,7 @@ const ICONS = ["🍽️", "🛒", "🏠", "🚌", "🚗", "🎉", "📺", "💊"
 
 export function CategoryEditor({ category, type, parents }: { category?: Category; type?: CategoryType; parents: Category[] }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState(saveCategory, undefined);
+  const [state, action, pending] = useFormAction(saveCategory);
   const [icon, setIcon] = useState(category?.icon ?? "📦");
   useEffect(() => {
     if (state?.ok) setOpen(false);
@@ -89,7 +90,7 @@ export function CategoryEditor({ category, type, parents }: { category?: Categor
             </button>
           </div>
           {category && (
-            <button type="button" className="text-sm font-semibold text-muted underline" onClick={() => setCategoryArchived(category.id, !category.archived)}>
+            <button type="button" className="text-sm font-semibold text-muted underline" onClick={() => repo().setCategoryArchived(category.id, !category.archived)}>
               {category.archived ? "Znovu zobrazit" : "Skrýt kategorii (transakce zůstanou)"}
             </button>
           )}

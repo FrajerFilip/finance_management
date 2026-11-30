@@ -101,12 +101,8 @@ export const importRowSchema = z.object({
   note: z.string().max(500),
 });
 
-export const importSchema = z.object({
-  account_id: uuid,
-  rows: z.array(importRowSchema).min(1).max(5000),
-});
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean } | undefined;
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; redirect?: string } | undefined;
 
 export function formErrors(err: z.ZodError): FormState {
   const fieldErrors: Record<string, string> = {};

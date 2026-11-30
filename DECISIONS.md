@@ -3,8 +3,15 @@
 Nejasnosti ze specifikace a zvolená výchozí řešení.
 
 ## Architektura a provoz zdarma
-- **Next.js 15 (App Router) + Supabase Free + Vercel Hobby.** Žádná placená služba ani API.
-- **Opakované transakce bez cronu.** Splatné výskyty se dopisují při každém načtení aplikace (`materializeRecurring` v `src/lib/data.ts`). Vercel Cron (Hobby: 1× denně) ani `pg_cron` nejsou potřeba. Duplicitám brání unikátní index `(recurring_id, date)`.
+- **Dva režimy úložiště za jedním rozhraním** (`src/lib/store/repo.ts`):
+  - **Lokální (výchozí)** – `LocalRepo`, data v IndexedDB prohlížeče. Žádný server, žádný účet, funguje offline.
+  - **Cloud (volitelný)** – `CloudRepo`, Supabase Free. Zapne se jen vyplněním `NEXT_PUBLIC_SUPABASE_URL` a `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+  UI zná jen rozhraní `Repo`, takže oba režimy mají stejné funkce a chování.
+- **Statický export Next.js** (`output: "export"`). Všechny stránky jsou klientské, žádné Server Actions ani API routes. Hostovat jde zdarma kdekoli (Vercel Hobby, Netlify, GitHub Pages, Cloudflare Pages). Detail transakce je proto `/transakce/upravit?id=…` místo dynamické cesty.
+- **Lokální úložiště drží celý stav v paměti** a po každé změně ho uloží do IndexedDB jako jeden záznam. Pro osobní finance (tisíce transakcí) je to rychlé a jednoduché; zápisy jdou přes frontu, aby se nepřepisovaly. Aplikace žádá prohlížeč o trvalé úložiště (`navigator.storage.persist`).
+- **Záloha** je JSON soubor (Nastavení → Záloha a export). V lokálním režimu se po 14 dnech bez zálohy zobrazí připomínka na přehledu.
+- **Přechod do cloudu později:** po zapnutí Supabase nabídne Nastavení „Přenést do cloudu“ – data z IndexedDB se nahrají do (prázdného) cloudového účtu. Dostanou nová ID a přepočítají se otisky importu, aby deduplikace CSV fungovala dál. Lokální kopie zůstává jako záloha.
+- **Opakované transakce bez cronu.** Splatné výskyty se dopisují při každém otevření aplikace (`materializeRecurring`). V cloudu brání duplicitám (např. ze dvou zařízení) unikátní index `(recurring_id, date)`, lokálně kontrola existujícího data.
 - **Výpočty opakování v TypeScriptu** (`src/lib/domain/recurring.ts`), ne v SQL – jsou pokryté testy. Měsíční opakování drží den ze začátku (31. → poslední den kratšího měsíce).
 - **Zůstatky** počítá SQL view `account_balances` (security_invoker, respektuje RLS). Stejný vzorec je v `balances.ts` kvůli testům.
 - **Placené funkce Fáze 3** jsou za přepínači v `src/lib/features.ts`; bez klíče v proměnných prostředí jsou vypnuté.
@@ -35,4 +42,5 @@ Nejasnosti ze specifikace a zvolená výchozí řešení.
 - **Skrýt částky**: rozmazání přes CSS, volba se pamatuje v `localStorage` daného zařízení.
 - **Zámek PINem/biometrií** zatím není (přesunuto do Fáze 2) – na mobilu zatím chrání zámek telefonu a session Supabase.
 - **Smazání účtu (GDPR)**: RPC `delete_my_account` smaže uživatele v `auth.users`, data kaskádově zmizí.
-- **Service worker** necachuje stránky s finančními daty, jen statické soubory a offline stránku.
+- **Service worker** cachuje stránky (jsou to jen „kostry“ bez dat) a statické soubory, takže aplikace funguje i offline. Odpovědi Supabase API se necachují.
+- **Placené klíče (Fáze 3)** nikdy nepůjdou do prohlížeče – takové funkce budou potřebovat serverovou funkci (např. Supabase Edge Function).

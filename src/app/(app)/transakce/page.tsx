@@ -1,22 +1,38 @@
+"use client";
+
 import Link from "next/link";
+import { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Download, SlidersHorizontal } from "lucide-react";
 import { PageHeader } from "@/components/header";
 import { EmptyState } from "@/components/empty-state";
 import { TxList, type DayGroup } from "@/components/tx-list";
 import { Money } from "@/components/money";
-import { getAccounts, getCategories, getProfile, getSession, normalizeTx } from "@/lib/data";
+import { Skeleton } from "@/components/app-shell";
+import { downloadCsv } from "@/components/backup";
+import { useQuery } from "@/lib/store";
+import type { TxFilter } from "@/lib/store/repo";
 import { dayLabel, isValidISODate, monthRange, todayISO } from "@/lib/domain/dates";
 import { parseAmount } from "@/lib/domain/money";
 import { periodTotals } from "@/lib/domain/balances";
 import { makeTxViewer } from "@/lib/lookup";
-import { TX_TYPE_LABELS, type Transaction } from "@/lib/types";
+import { TX_TYPE_LABELS } from "@/lib/types";
 
-export const metadata = { title: "Transakce" };
+const LIMIT = 1000;
+const FILTER_KEYS = ["typ", "ucet", "kategorie", "min", "max", "q", "od", "do"];
 
-type SP = Record<string, string | undefined>;
+export default function TransactionsPage() {
+  return (
+    <Suspense fallback={<Skeleton />}>
+      <Transactions />
+    </Suspense>
+  );
+}
 
-export default async function TransactionsPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const sp = await searchParams;
+function Transactions() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const sp = Object.fromEntries(params.entries()) as Record<string, string | undefined>;
   const today = todayISO();
   const month = monthRange(today);
   const od = sp.od && isValidISODate(sp.od) ? sp.od : month.start;
@@ -25,23 +41,30 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const max = sp.max ? parseAmount(sp.max) : null;
   const q = (sp.q ?? "").trim().slice(0, 100);
 
-  const { supabase } = await getSession();
-  const [profile, accounts, categories] = await Promise.all([getProfile(), getAccounts({ includeArchived: true }), getCategories()]);
+  const { data } = useQuery(
+    async (r) => {
+      const [profile, accounts, categories] = await Promise.all([r.getProfile(), r.listAccounts({ includeArchived: true }), r.listCategories()]);
+      const f: TxFilter = { from: od, to: doDate, limit: LIMIT };
+      if (sp.typ === "expense" || sp.typ === "income" || sp.typ === "transfer") f.type = sp.typ;
+      if (sp.ucet && accounts.some((a) => a.id === sp.ucet)) f.accountId = sp.ucet;
+      if (sp.kategorie && categories.some((c) => c.id === sp.kategorie)) f.categoryIds = [sp.kategorie, ...categories.filter((c) => c.parent_id === sp.kategorie).map((c) => c.id)];
+      if (min !== null) f.min = Math.abs(min);
+      if (max !== null) f.max = Math.abs(max);
+      if (q) f.q = q;
+      return { profile, accounts, categories, txs: await r.queryTransactions(f) };
+    },
+    [params.toString()],
+  );
 
-  let query = supabase.from("transactions").select("*").gte("date", od).lte("date", doDate);
-  if (sp.typ === "expense" || sp.typ === "income" || sp.typ === "transfer") query = query.eq("type", sp.typ);
-  if (sp.ucet && accounts.some((a) => a.id === sp.ucet)) query = query.or(`account_id.eq.${sp.ucet},transfer_account_id.eq.${sp.ucet}`);
-  if (sp.kategorie && categories.some((c) => c.id === sp.kategorie)) {
-    const ids = [sp.kategorie, ...categories.filter((c) => c.parent_id === sp.kategorie).map((c) => c.id)];
-    query = query.in("category_id", ids);
-  }
-  if (min !== null) query = query.gte("amount", Math.abs(min));
-  if (max !== null) query = query.lte("amount", Math.abs(max));
-  if (q) query = query.ilike("note", `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
-  const { data, error } = await query.order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
-  if (error) throw error;
-  const txs = (data as Transaction[]).map(normalizeTx);
+  const applyFilters = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const out = new URLSearchParams();
+    for (const [k, v] of new FormData(e.currentTarget)) if (typeof v === "string" && v.trim()) out.set(k, v.trim());
+    router.push(`/transakce${out.size ? "?" + out : ""}`);
+  };
 
+  if (!data) return <Skeleton />;
+  const { profile, accounts, categories, txs } = data;
   const view = makeTxViewer(categories, accounts);
   const groups: DayGroup[] = [];
   for (const t of txs) {
@@ -50,7 +73,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     g.items.push(view(t));
   }
   const totals = periodTotals(txs, od, doDate);
-  const filtersActive = ["typ", "ucet", "kategorie", "min", "max", "q", "od", "do"].some((k) => sp[k]);
+  const filtersActive = FILTER_KEYS.some((k) => sp[k]);
   const mainCats = categories.filter((c) => !c.parent_id && !c.archived);
 
   return (
@@ -58,13 +81,13 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       <PageHeader
         title="Transakce"
         action={
-          <Link href="/api/export" className="rounded-full p-2 text-muted hover:bg-surface-2" aria-label="Export CSV" title="Export CSV" prefetch={false}>
+          <button onClick={downloadCsv} className="rounded-full p-2 text-muted hover:bg-surface-2" aria-label="Export CSV" title="Export CSV">
             <Download size={20} />
-          </Link>
+          </button>
         }
       />
 
-      <form className="mb-4 space-y-2" method="get">
+      <form className="mb-4 space-y-2" onSubmit={applyFilters} key={params.toString()}>
         <input className="input" type="search" name="q" defaultValue={q} placeholder="Hledat v poznámkách…" aria-label="Hledat v poznámkách" />
         <details className="card" open={filtersActive && !q ? true : undefined}>
           <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold">
@@ -151,7 +174,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         </div>
       )}
 
-      {txs.length === 0 ? (
+      {txs.length === 0 && !sp.smazat ? (
         filtersActive ? (
           <EmptyState icon="🔍" title="Nic jsme nenašli" text="Zkus upravit filtry nebo období." href="/transakce" cta="Zrušit filtry" />
         ) : (
@@ -160,7 +183,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       ) : (
         <TxList groups={groups} currency={profile.currency} initialDelete={sp.smazat} />
       )}
-      {txs.length === 1000 && <p className="mt-4 text-center text-sm text-muted">Zobrazeno prvních 1000 transakcí – zúž filtr.</p>}
+      {txs.length === LIMIT && <p className="mt-4 text-center text-sm text-muted">Zobrazeno prvních {LIMIT} transakcí – zúž filtr.</p>}
     </>
   );
 }
