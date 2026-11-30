@@ -1,0 +1,118 @@
+import { z } from "zod";
+import { parseAmount } from "../domain/money";
+import { isValidISODate } from "../domain/dates";
+
+/** Kladná částka zadaná textem → haléře. */
+export const amountField = z
+  .string()
+  .transform((s, ctx) => {
+    const v = parseAmount(s);
+    if (v === null || v <= 0) {
+      ctx.addIssue({ code: "custom", message: "Zadej kladnou částku" });
+      return z.NEVER;
+    }
+    return v;
+  });
+
+/** Libovolná částka (i záporná, i nula) – počáteční zůstatek. */
+export const signedAmountField = z.string().transform((s, ctx) => {
+  if (!s.trim()) return 0;
+  const v = parseAmount(s);
+  if (v === null) {
+    ctx.addIssue({ code: "custom", message: "Neplatná částka" });
+    return z.NEVER;
+  }
+  return v;
+});
+
+export const optionalAmountField = z.string().transform((s, ctx) => {
+  if (!s.trim()) return null;
+  const v = parseAmount(s);
+  if (v === null || v < 0) {
+    ctx.addIssue({ code: "custom", message: "Neplatná částka" });
+    return z.NEVER;
+  }
+  return v;
+});
+
+export const dateField = z.string().refine(isValidISODate, "Neplatné datum");
+const uuid = z.string().uuid();
+const optionalUuid = z
+  .string()
+  .optional()
+  .transform((s) => (s ? s : null))
+  .pipe(uuid.nullable());
+
+export const accountTypeSchema = z.enum(["checking", "cash", "savings", "credit_card"]);
+export const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Neplatná barva");
+export const currencySchema = z.string().regex(/^[A-Z]{3}$/, "Neplatná měna");
+
+export const accountSchema = z.object({
+  name: z.string().trim().min(1, "Zadej název").max(60),
+  type: accountTypeSchema,
+  initial_balance: signedAmountField,
+  color: colorSchema,
+});
+
+export const onboardingSchema = z.object({
+  currency: currencySchema,
+  account_name: z.string().trim().min(1, "Zadej název účtu").max(60),
+  account_type: accountTypeSchema,
+  initial_balance: signedAmountField,
+  monthly_income: optionalAmountField,
+  monthly_budget: optionalAmountField,
+});
+
+export const transactionSchema = z
+  .object({
+    type: z.enum(["expense", "income", "transfer"]),
+    amount: amountField,
+    account_id: uuid,
+    transfer_account_id: optionalUuid,
+    category_id: optionalUuid,
+    date: dateField,
+    note: z.string().trim().max(500).default(""),
+    repeat: z.enum(["none", "daily", "weekly", "monthly", "yearly"]).default("none"),
+  })
+  .superRefine((v, ctx) => {
+    if (v.type === "transfer") {
+      if (!v.transfer_account_id) ctx.addIssue({ code: "custom", path: ["transfer_account_id"], message: "Vyber cílový účet" });
+      else if (v.transfer_account_id === v.account_id) ctx.addIssue({ code: "custom", path: ["transfer_account_id"], message: "Cílový účet musí být jiný" });
+    }
+  })
+  .transform((v) => ({
+    ...v,
+    transfer_account_id: v.type === "transfer" ? v.transfer_account_id : null,
+    category_id: v.type === "transfer" ? null : v.category_id,
+  }));
+
+export const categorySchema = z.object({
+  name: z.string().trim().min(1, "Zadej název").max(40),
+  type: z.enum(["expense", "income"]),
+  parent_id: optionalUuid,
+  icon: z.string().trim().min(1).max(8),
+  color: colorSchema,
+});
+
+export const importRowSchema = z.object({
+  date: dateField,
+  amount: z.number().int().positive(),
+  type: z.enum(["income", "expense"]),
+  note: z.string().max(500),
+});
+
+export const importSchema = z.object({
+  account_id: uuid,
+  rows: z.array(importRowSchema).min(1).max(5000),
+});
+
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean } | undefined;
+
+export function formErrors(err: z.ZodError): FormState {
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of err.issues) {
+    const key = issue.path.join(".") || "_";
+    fieldErrors[key] ??= issue.message;
+  }
+  return { error: "Zkontroluj zvýrazněná pole", fieldErrors };
+}

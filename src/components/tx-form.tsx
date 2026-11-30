@@ -1,0 +1,202 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useMemo, useState } from "react";
+import { Copy, Trash2 } from "lucide-react";
+import { saveTransaction } from "@/actions/finance";
+import { FieldError, FormError } from "./fields";
+import { centsToInput } from "@/lib/domain/money";
+import { FREQUENCY_LABELS } from "@/lib/domain/recurring";
+import type { Account, Category, Transaction, TransactionType } from "@/lib/types";
+
+interface Props {
+  accounts: Pick<Account, "id" | "name">[];
+  categories: Category[];
+  today: string;
+  initial?: Partial<Transaction>;
+  editId?: string;
+  back?: "list" | "home";
+}
+
+const TYPES: { v: TransactionType; l: string }[] = [
+  { v: "expense", l: "Výdaj" },
+  { v: "income", l: "Příjem" },
+  { v: "transfer", l: "Převod" },
+];
+
+export function TransactionForm({ accounts, categories, today, initial, editId, back = "home" }: Props) {
+  const [state, action, pending] = useActionState(saveTransaction, undefined);
+  const [type, setType] = useState<TransactionType>(initial?.type ?? "expense");
+  const [categoryId, setCategoryId] = useState<string | null>(initial?.category_id ?? null);
+  const [accountId, setAccountId] = useState(initial?.account_id ?? accounts[0]?.id ?? "");
+
+  const active = categories.filter((c) => !c.archived || c.id === categoryId);
+  const mains = active.filter((c) => !c.parent_id && c.type === type);
+  const selected = active.find((c) => c.id === categoryId);
+  const openParent = selected ? (selected.parent_id ?? selected.id) : null;
+  const subs = useMemo(() => active.filter((c) => c.parent_id && c.parent_id === openParent), [active, openParent]);
+
+  const switchType = (t: TransactionType) => {
+    setType(t);
+    if (selected && selected.type !== t) setCategoryId(null);
+  };
+
+  return (
+    <form action={action} className="space-y-5">
+      {editId && <input type="hidden" name="id" value={editId} />}
+      <input type="hidden" name="back" value={back} />
+      <input type="hidden" name="type" value={type} />
+      <input type="hidden" name="category_id" value={type === "transfer" ? "" : (categoryId ?? "")} />
+
+      <div className="grid grid-cols-3 rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Typ transakce">
+        {TYPES.map((t) => (
+          <button
+            key={t.v}
+            type="button"
+            role="tab"
+            aria-selected={type === t.v}
+            onClick={() => switchType(t.v)}
+            className={`rounded-lg py-2 text-sm font-semibold transition ${type === t.v ? "bg-surface shadow-sm " + (t.v === "expense" ? "text-expense" : t.v === "income" ? "text-income" : "text-fg") : "text-muted"}`}
+          >
+            {t.l}
+          </button>
+        ))}
+      </div>
+
+      <div>
+        <label className="sr-only" htmlFor="amount">
+          Částka
+        </label>
+        <input
+          id="amount"
+          name="amount"
+          inputMode="decimal"
+          autoFocus={!editId}
+          autoComplete="off"
+          placeholder="0"
+          defaultValue={initial?.amount ? centsToInput(initial.amount) : ""}
+          className="num w-full bg-transparent text-center text-5xl font-bold outline-none placeholder:text-muted/40"
+          required
+        />
+        <FieldError state={state} name="amount" />
+      </div>
+
+      {type !== "transfer" && (
+        <div>
+          <p className="label">Kategorie</p>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+            {mains.map((c) => {
+              const isSel = openParent === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCategoryId(c.id)}
+                  className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-xs ${isSel ? "border-brand bg-brand/10 font-semibold" : "border-line bg-surface"}`}
+                  aria-pressed={isSel}
+                >
+                  <span className="text-xl" aria-hidden>
+                    {c.icon}
+                  </span>
+                  <span className="w-full truncate">{c.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          {subs.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {subs.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setCategoryId(categoryId === s.id ? s.parent_id : s.id)}
+                  className={`rounded-full border px-3 py-1.5 text-sm ${categoryId === s.id ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface"}`}
+                  aria-pressed={categoryId === s.id}
+                >
+                  {s.icon} {s.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <label className={type === "transfer" ? "" : "col-span-2 sm:col-span-1"}>
+          <span className="label">{type === "transfer" ? "Z účtu" : "Účet"}</span>
+          <select className="input" name="account_id" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {type === "transfer" && (
+          <label>
+            <span className="label">Na účet</span>
+            <select className="input" name="transfer_account_id" defaultValue={initial?.transfer_account_id ?? accounts.find((a) => a.id !== accountId)?.id}>
+              {accounts
+                .filter((a) => a.id !== accountId)
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+            </select>
+            <FieldError state={state} name="transfer_account_id" />
+          </label>
+        )}
+        <label className={type === "transfer" ? "col-span-2" : "col-span-2 sm:col-span-1"}>
+          <span className="label">Datum</span>
+          <input className="input" type="date" name="date" defaultValue={initial?.date ?? today} required />
+          <FieldError state={state} name="date" />
+        </label>
+      </div>
+
+      <label className="block">
+        <span className="label">Poznámka</span>
+        <input className="input" name="note" defaultValue={initial?.note ?? ""} maxLength={500} placeholder="např. Albert, oběd s kolegy…" />
+      </label>
+
+      {!editId && (
+        <label className="block">
+          <span className="label">Opakovat</span>
+          <select className="input" name="repeat" defaultValue="none">
+            <option value="none">Neopakovat</option>
+            {Object.entries(FREQUENCY_LABELS).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {type === "transfer" && accounts.length < 2 && (
+        <p className="rounded-xl bg-surface-2 p-3 text-sm">
+          Pro převod potřebuješ aspoň dva účty.{" "}
+          <Link href="/ucty" className="font-semibold text-brand">
+            Přidat účet
+          </Link>
+        </p>
+      )}
+
+      <FormError state={state} />
+      <button className="btn-primary w-full py-3 text-lg" disabled={pending}>
+        {pending ? "Ukládám…" : "Uložit"}
+      </button>
+
+      {editId && (
+        <div className="flex gap-2">
+          <Link href={`/transakce/nova?z=${editId}`} className="btn-ghost flex-1">
+            <Copy size={16} /> Duplikovat
+          </Link>
+          <Link href={`/transakce?smazat=${editId}`} className="btn-ghost flex-1 text-expense">
+            <Trash2 size={16} /> Smazat
+          </Link>
+        </div>
+      )}
+    </form>
+  );
+}
