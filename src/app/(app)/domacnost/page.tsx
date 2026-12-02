@@ -1,5 +1,6 @@
 "use client";
 
+import { Home as HomeIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Copy, RefreshCw, Share2, X } from "lucide-react";
 import { PageHeader } from "@/components/header";
@@ -13,8 +14,8 @@ export default function HouseholdPage() {
       <>
         <PageHeader title="Sdílená domácnost" back="/vice" />
         <div className="card space-y-2 p-5 text-center">
-          <div className="text-4xl">🏡</div>
-          <p className="font-semibold">Sdílení potřebuje cloud</p>
+          <HomeIcon size={28} strokeWidth={1.5} className="mx-auto text-muted" />
+          <p className="font-medium">Sdílení potřebuje cloud</p>
           <p className="text-sm text-muted">
             Teď máš data jen v tomto zařízení, takže je nejde sdílet s dalším člověkem. Po zapnutí cloudu (Supabase, zdarma – postup v README) tu půjde založit domácnost a pozvat partnera nebo spolubydlícího.
           </p>
@@ -74,7 +75,7 @@ function Household() {
       {!info ? (
         <div className="space-y-4">
           <section className="card space-y-3 p-4">
-            <h2 className="font-semibold">Založit domácnost</h2>
+            <h2 className="font-medium">Založit domácnost</h2>
             <p className="text-sm text-muted">Pozvaní členové uvidí a budou moct upravovat tvoje účty, transakce, rozpočty a cíle – budete hospodařit společně.</p>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Název domácnosti" />
             <button className="btn-primary w-full" disabled={busy} onClick={() => run(() => household.create(name))}>
@@ -82,7 +83,7 @@ function Household() {
             </button>
           </section>
           <section className="card space-y-3 p-4">
-            <h2 className="font-semibold">Připojit se k domácnosti</h2>
+            <h2 className="font-medium">Připojit se k domácnosti</h2>
             <p className="text-sm text-muted">Po připojení uvidíš společná data domácnosti. Tvoje dosavadní data zůstanou uložená, ale do odchodu z domácnosti nebudou vidět.</p>
             <input className="input font-mono uppercase tracking-widest" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} placeholder="KÓD" aria-label="Kód pozvánky" />
             <button className="btn-ghost w-full" disabled={busy || code.trim().length < 8} onClick={() => run(() => household.join(code))}>
@@ -94,14 +95,14 @@ function Household() {
         <div className="space-y-4">
           <section className="card space-y-1 p-4">
             <p className="text-sm text-muted">{info.role === "owner" ? "Tvoje domácnost" : "Jsi členem domácnosti"}</p>
-            <p className="text-xl font-bold">🏡 {info.name}</p>
+            <p className="text-xl font-medium">{info.name}</p>
           </section>
 
           {info.role === "owner" && info.invite_code && (
             <section className="card space-y-3 p-4">
-              <h2 className="font-semibold">Pozvat člena</h2>
+              <h2 className="font-medium">Pozvat člena</h2>
               <p className="text-sm text-muted">Pošli tento kód. Druhý člověk se zaregistruje a zadá ho ve Více → Sdílená domácnost.</p>
-              <p className="rounded-xl bg-surface-2 py-3 text-center font-mono text-2xl font-bold tracking-[0.3em]" aria-label="Kód pozvánky">
+              <p className="rounded-xl bg-surface-2 py-3 text-center font-mono text-2xl font-medium tracking-[0.3em]" aria-label="Kód pozvánky">
                 {info.invite_code}
               </p>
               <div className="grid grid-cols-3 gap-2">
@@ -119,7 +120,7 @@ function Household() {
           )}
 
           <section className="card p-4">
-            <h2 className="mb-2 font-semibold">Členové</h2>
+            <h2 className="mb-2 font-medium">Členové</h2>
             <ul className="divide-y divide-line">
               {info.members.map((m) => (
                 <li key={m.user_id} className="flex items-center gap-2 py-2.5 text-sm">
@@ -155,7 +156,7 @@ function Household() {
               </div>
             </div>
           ) : (
-            <button className="w-full text-sm font-semibold text-expense underline" onClick={() => setConfirm(info.role === "owner" ? "delete" : "leave")}>
+            <button className="w-full text-sm font-medium text-expense underline" onClick={() => setConfirm(info.role === "owner" ? "delete" : "leave")}>
               {info.role === "owner" ? "Zrušit domácnost" : "Opustit domácnost"}
             </button>
           )}

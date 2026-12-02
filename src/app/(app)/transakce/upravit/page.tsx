@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchX } from "lucide-react";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/header";
@@ -33,7 +34,7 @@ function EditTransaction() {
       {!data ? (
         <Skeleton />
       ) : !data.tx ? (
-        !loading && <EmptyState icon="🤷" title="Transakce nenalezena" text="Možná už byla smazána." href="/transakce" cta="Zpět na transakce" />
+        !loading && <EmptyState icon={SearchX} title="Transakce nenalezena" text="Možná už byla smazána" href="/transakce" cta="Zpět na transakce" />
       ) : (
         <>
           {data.tx.recurring_id && <p className="mb-4 rounded-xl bg-surface-2 p-3 text-sm">Tato transakce vznikla z opakované platby. Změna se týká jen tohoto výskytu.</p>}

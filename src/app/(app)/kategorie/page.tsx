@@ -14,7 +14,7 @@ export default function CategoriesPage() {
     const mains = active.filter((c) => c.type === type && !c.parent_id);
     return (
       <section className="mb-6">
-        <h2 className="mb-2 px-1 font-semibold">{title}</h2>
+        <h2 className="mb-2 px-1 font-medium">{title}</h2>
         <ul className="card divide-y divide-line overflow-hidden">
           {mains.map((c) => (
             <li key={c.id}>
@@ -42,7 +42,7 @@ export default function CategoriesPage() {
       {section("income", "Příjmy")}
       {archived.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-sm font-semibold text-muted">Skryté kategorie ({archived.length})</summary>
+          <summary className="cursor-pointer text-sm font-medium text-muted">Skryté kategorie ({archived.length})</summary>
           <ul className="card mt-2 divide-y divide-line overflow-hidden opacity-70">
             {archived.map((c) => (
               <li key={c.id}>

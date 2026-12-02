@@ -35,7 +35,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       </label>
       <div className="col-span-2">
         <FormError state={state} />
-        {state?.ok && <p className="mb-2 text-sm text-income">Uloženo.</p>}
+        {state?.ok && <p className="mb-2 text-sm text-income">Uloženo</p>}
         <button className="btn-primary w-full" disabled={pending}>
           Uložit
         </button>
@@ -78,7 +78,7 @@ export function PrivacySwitch() {
     <label className="flex items-center justify-between gap-3">
       <span>
         <span className="block font-medium">Skrýt částky</span>
-        <span className="block text-sm text-muted">Rozmaže všechna čísla – hodí se na veřejnosti. Přepínač je i v záhlaví (👁).</span>
+        <span className="block text-sm text-muted">Rozmaže všechna čísla – hodí se na veřejnosti. Přepínač je i v záhlaví (ikona oka).</span>
       </span>
       <input type="checkbox" checked={hidden} onChange={toggle} className="h-5 w-5 accent-[var(--brand)]" />
     </label>
@@ -128,7 +128,7 @@ export function CloudMigration() {
   };
   return (
     <section className="card space-y-3 p-4">
-      <h2 className="font-semibold">Data z tohoto zařízení</h2>
+      <h2 className="font-medium">Data z tohoto zařízení</h2>
       {state === "done" ? (
         <p className="rounded-xl bg-income/10 p-3 text-sm">Hotovo – data jsou v cloudu. Kopie v prohlížeči zůstala jako záloha.</p>
       ) : (
@@ -152,7 +152,7 @@ export function DeleteAccount() {
   const label = CLOUD_ENABLED ? "Smazat účet a všechna data" : "Smazat všechna data v tomto zařízení";
   if (!open)
     return (
-      <button className="w-full text-sm font-semibold text-expense underline" onClick={() => setOpen(true)}>
+      <button className="w-full text-sm font-medium text-expense underline" onClick={() => setOpen(true)}>
         {label}
       </button>
     );

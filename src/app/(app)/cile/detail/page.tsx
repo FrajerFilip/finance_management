@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchX } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Pencil, X } from "lucide-react";
@@ -41,7 +42,7 @@ function GoalDetail() {
     return (
       <>
         <PageHeader title="Cíl" back="/cile" />
-        {!loading && <EmptyState icon="🤷" title="Cíl nenalezen" href="/cile" cta="Zpět na cíle" />}
+        {!loading && <EmptyState icon={SearchX} title="Cíl nenalezen" href="/cile" cta="Zpět na cíle" />}
       </>
     );
   const cur = profile.currency;
@@ -49,7 +50,7 @@ function GoalDetail() {
   return (
     <>
       <PageHeader
-        title={`${goal.icon} ${goal.name}`}
+        title={goal.name}
         back="/cile"
         action={
           <button className="rounded-full p-2 text-muted hover:bg-surface-2" onClick={() => setEditing((e) => !e)} aria-label="Upravit cíl">
@@ -88,14 +89,14 @@ function GoalDetail() {
       )}
 
       <section className="card mb-4 p-4">
-        <h2 className="mb-3 font-semibold">Vklad na cíl</h2>
+        <h2 className="mb-3 font-medium">Vklad na cíl</h2>
         <DepositForm goalId={goal.id} today={today} />
       </section>
 
       <section>
-        <h2 className="mb-2 px-1 font-semibold">Historie</h2>
+        <h2 className="mb-2 px-1 font-medium">Historie</h2>
         {deposits.length === 0 ? (
-          <p className="px-1 text-sm text-muted">Zatím žádné vklady.</p>
+          <p className="px-1 text-sm text-muted">Zatím žádné vklady</p>
         ) : (
           <ul className="card divide-y divide-line overflow-hidden">
             {deposits.map((d) => (
@@ -104,7 +105,7 @@ function GoalDetail() {
                   <span className="block text-sm">{formatDate(d.date)}</span>
                   {d.note && <span className="block truncate text-sm text-muted">{d.note}</span>}
                 </span>
-                <Money cents={Math.abs(d.amount)} currency={cur} type={d.amount > 0 ? "income" : "expense"} colored className="font-semibold" />
+                <Money cents={Math.abs(d.amount)} currency={cur} type={d.amount > 0 ? "income" : "expense"} colored className="font-medium" />
                 <button className="rounded-full p-2 text-muted hover:text-expense" onClick={() => repo().deleteGoalDeposit(d.id)} aria-label="Smazat vklad">
                   <X size={16} />
                 </button>
@@ -112,7 +113,7 @@ function GoalDetail() {
             ))}
           </ul>
         )}
-        <p className="mt-3 px-1 text-xs text-muted">Vklady jsou evidence – peníze nikam nepřesouvají. Skutečný převod na spořicí účet zapiš přes ➕ → Převod.</p>
+        <p className="mt-3 px-1 text-xs text-muted">Vklady jsou evidence – peníze nikam nepřesouvají. Skutečný převod na spořicí účet zapiš tlačítkem + jako převod.</p>
       </section>
     </>
   );
@@ -131,7 +132,7 @@ function DepositForm({ goalId, today }: { goalId: string; today: string }) {
       <input type="hidden" name="kind" value={kind} />
       <div className="grid grid-cols-2 rounded-xl bg-surface-2 p-1">
         {(["deposit", "withdraw"] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setKind(k)} className={`rounded-lg py-2 text-sm font-semibold ${kind === k ? "bg-surface shadow-sm" : "text-muted"}`} aria-pressed={kind === k}>
+          <button key={k} type="button" onClick={() => setKind(k)} className={`rounded-lg py-2 text-sm font-medium ${kind === k ? "bg-surface shadow-sm" : "text-muted"}`} aria-pressed={kind === k}>
             {k === "deposit" ? "Vklad" : "Výběr"}
           </button>
         ))}

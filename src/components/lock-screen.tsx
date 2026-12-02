@@ -92,7 +92,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg px-6" role="dialog" aria-label="Aplikace je zamčená">
       <Lock size={28} className="mb-3 text-brand" />
-      <h1 className="text-xl font-bold">Zadej PIN</h1>
+      <h1 className="text-xl font-medium">Zadej PIN</h1>
       <div className="my-6 flex gap-3" aria-label={`Zadáno ${pin.length} z ${length} číslic`}>
         {Array.from({ length }, (_, i) => (
           <span key={i} className={`h-3.5 w-3.5 rounded-full border-2 border-fg ${i < pin.length ? "bg-fg" : ""}`} />
@@ -126,7 +126,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
 
 function Key({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button className="num h-16 rounded-2xl bg-surface text-2xl font-semibold shadow-sm active:bg-surface-2" onClick={onClick}>
+    <button className="num h-16 rounded-2xl bg-surface text-2xl font-medium shadow-sm active:bg-surface-2" onClick={onClick}>
       {label}
     </button>
   );
@@ -148,7 +148,7 @@ function ForgotPin({ onBack }: { onBack: () => void }) {
   };
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-bg px-6 text-center" role="dialog" aria-label="Zapomenutý PIN">
-      <h1 className="text-xl font-bold">Zapomenutý PIN</h1>
+      <h1 className="text-xl font-medium">Zapomenutý PIN</h1>
       {CLOUD_ENABLED ? (
         <p className="max-w-sm text-sm text-muted">Odhlásíme tě a zámek se zruší. Data zůstanou v cloudu – po přihlášení si můžeš nastavit nový PIN.</p>
       ) : (

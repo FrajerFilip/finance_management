@@ -43,7 +43,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="mx-auto max-w-xl px-4 pb-28 pt-[env(safe-area-inset-top)]">
         {error ? (
           <div className="card mt-16 p-6 text-center">
-            <p className="font-semibold">Data se nepodařilo načíst</p>
+            <p className="font-medium">Data se nepodařilo načíst</p>
             <p className="mt-1 text-sm text-muted">{error}</p>
             <button className="btn-primary mt-4" onClick={() => location.reload()}>
               Zkusit znovu
@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 export function Skeleton() {
   return (
-    <div className="animate-pulse space-y-4 pt-16" aria-label="Načítání">
+    <div className=" space-y-4 pt-16" aria-label="Načítání">
       <div className="h-36 rounded-2xl bg-surface-2" />
       <div className="h-16 rounded-2xl bg-surface-2" />
       <div className="h-48 rounded-2xl bg-surface-2" />

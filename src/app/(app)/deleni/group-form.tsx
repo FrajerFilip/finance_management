@@ -70,7 +70,7 @@ export function GroupForm({ group, currency, onDone }: { group?: SplitGroup; cur
             </div>
           ))}
         </div>
-        <button type="button" className="mt-2 flex items-center gap-1 text-sm font-semibold text-brand" onClick={() => setMembers([...members, { id: newId(), name: "" }])}>
+        <button type="button" className="mt-2 flex items-center gap-1 text-sm font-medium text-brand" onClick={() => setMembers([...members, { id: newId(), name: "" }])}>
           <Plus size={16} /> Přidat člena
         </button>
       </div>

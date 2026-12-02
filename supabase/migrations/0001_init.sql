@@ -53,8 +53,8 @@ create table if not exists public.categories (
   parent_id uuid references public.categories (id) on delete cascade,
   name text not null check (char_length(name) between 1 and 40),
   type category_type not null,
-  icon text not null default '📦',
-  color text not null default '#64748b',
+  icon text not null default 'package',
+  color text not null default '#8f8c85',
   archived boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -171,31 +171,31 @@ returns void language plpgsql security definer set search_path = public as $$
 declare
   parent uuid;
 begin
-  insert into categories (user_id, name, type, icon, color) values (uid, 'Jídlo', 'expense', '🍽️', '#f97316') returning id into parent;
+  insert into categories (user_id, name, type, icon, color) values (uid, 'Jídlo', 'expense', 'utensils', '#c0693f') returning id into parent;
   insert into categories (user_id, parent_id, name, type, icon, color) values
-    (uid, parent, 'Nákupy', 'expense', '🛒', '#f97316'),
-    (uid, parent, 'Restaurace', 'expense', '🍝', '#f97316'),
-    (uid, parent, 'Rozvoz', 'expense', '🛵', '#f97316');
-  insert into categories (user_id, name, type, icon, color) values (uid, 'Bydlení', 'expense', '🏠', '#8b5cf6') returning id into parent;
+    (uid, parent, 'Nákupy', 'expense', 'cart', '#c0693f'),
+    (uid, parent, 'Restaurace', 'expense', 'restaurant', '#c0693f'),
+    (uid, parent, 'Rozvoz', 'expense', 'delivery', '#c0693f');
+  insert into categories (user_id, name, type, icon, color) values (uid, 'Bydlení', 'expense', 'home', '#5a6ea3') returning id into parent;
   insert into categories (user_id, parent_id, name, type, icon, color) values
-    (uid, parent, 'Nájem', 'expense', '🔑', '#8b5cf6'),
-    (uid, parent, 'Energie', 'expense', '💡', '#8b5cf6');
-  insert into categories (user_id, name, type, icon, color) values (uid, 'Doprava', 'expense', '🚌', '#0ea5e9') returning id into parent;
+    (uid, parent, 'Nájem', 'expense', 'key', '#5a6ea3'),
+    (uid, parent, 'Energie', 'expense', 'energy', '#5a6ea3');
+  insert into categories (user_id, name, type, icon, color) values (uid, 'Doprava', 'expense', 'bus', '#3b8687') returning id into parent;
   insert into categories (user_id, parent_id, name, type, icon, color) values
-    (uid, parent, 'MHD', 'expense', '🚇', '#0ea5e9'),
-    (uid, parent, 'Auto', 'expense', '🚗', '#0ea5e9');
+    (uid, parent, 'MHD', 'expense', 'train', '#3b8687'),
+    (uid, parent, 'Auto', 'expense', 'car', '#3b8687');
   insert into categories (user_id, name, type, icon, color) values
-    (uid, 'Zábava', 'expense', '🎉', '#ec4899'),
-    (uid, 'Předplatné', 'expense', '📺', '#6366f1'),
-    (uid, 'Zdraví', 'expense', '💊', '#10b981'),
-    (uid, 'Oblečení', 'expense', '👕', '#14b8a6'),
-    (uid, 'Vzdělání', 'expense', '📚', '#eab308'),
-    (uid, 'Dárky', 'expense', '🎁', '#ef4444'),
-    (uid, 'Ostatní', 'expense', '📦', '#64748b'),
-    (uid, 'Výplata', 'income', '💼', '#16a34a'),
-    (uid, 'Brigáda', 'income', '🧰', '#22c55e'),
-    (uid, 'Podnikání', 'income', '📈', '#15803d'),
-    (uid, 'Ostatní', 'income', '💰', '#4ade80');
+    (uid, 'Zábava', 'expense', 'ticket', '#a9587a'),
+    (uid, 'Předplatné', 'expense', 'tv', '#7766a3'),
+    (uid, 'Zdraví', 'expense', 'health', '#4d875a'),
+    (uid, 'Oblečení', 'expense', 'shirt', '#837650'),
+    (uid, 'Vzdělání', 'expense', 'book', '#ab8630'),
+    (uid, 'Dárky', 'expense', 'gift', '#a8463c'),
+    (uid, 'Ostatní', 'expense', 'package', '#8f8c85'),
+    (uid, 'Výplata', 'income', 'briefcase', '#2b7350'),
+    (uid, 'Brigáda', 'income', 'wrench', '#4d875a'),
+    (uid, 'Podnikání', 'income', 'trending', '#3b6b4f'),
+    (uid, 'Ostatní', 'income', 'coins', '#7aa58a');
 end $$;
 
 create or replace function public.handle_new_user()

@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchX } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Pencil, X } from "lucide-react";
@@ -42,7 +43,7 @@ function DebtDetail() {
     return (
       <>
         <PageHeader title="Dluh" back="/dluhy" />
-        {!loading && <EmptyState icon="🤷" title="Záznam nenalezen" href="/dluhy" cta="Zpět" />}
+        {!loading && <EmptyState icon={SearchX} title="Záznam nenalezen" href="/dluhy" cta="Zpět" />}
       </>
     );
   const s = debtStatus(debt, payments, today);
@@ -88,7 +89,7 @@ function DebtDetail() {
           </p>
           <p>
             {s.settled ? "Vyrovnáno" : "Zbývá"}{" "}
-            <Money cents={s.settled ? debt.amount : s.remaining} currency={cur} className={`text-2xl font-bold ${debt.direction === "owed_to_me" ? "text-income" : "text-expense"}`} />
+            <Money cents={s.settled ? debt.amount : s.remaining} currency={cur} className={`text-2xl font-medium ${debt.direction === "owed_to_me" ? "text-income" : "text-expense"}`} />
           </p>
           <div className="h-2.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={s.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Splaceno">
             <div className="h-full rounded-full bg-brand" style={{ width: `${s.pct}%` }} />
@@ -106,15 +107,15 @@ function DebtDetail() {
 
       {!s.settled && (
         <section className="card mb-4 p-4">
-          <h2 className="mb-3 font-semibold">{debt.direction === "owed_to_me" ? "Přijatá splátka" : "Moje splátka"}</h2>
+          <h2 className="mb-3 font-medium">{debt.direction === "owed_to_me" ? "Přijatá splátka" : "Moje splátka"}</h2>
           <PaymentForm debtId={debt.id} today={today} remaining={s.remaining} />
         </section>
       )}
 
       <section>
-        <h2 className="mb-2 px-1 font-semibold">Splátky</h2>
+        <h2 className="mb-2 px-1 font-medium">Splátky</h2>
         {payments.length === 0 ? (
-          <p className="px-1 text-sm text-muted">Zatím žádné splátky.</p>
+          <p className="px-1 text-sm text-muted">Zatím žádné splátky</p>
         ) : (
           <ul className="card divide-y divide-line overflow-hidden">
             {payments.map((p) => (
@@ -123,7 +124,7 @@ function DebtDetail() {
                   <span className="block text-sm">{formatDate(p.date)}</span>
                   {p.note && <span className="block truncate text-sm text-muted">{p.note}</span>}
                 </span>
-                <Money cents={p.amount} currency={cur} className="font-semibold" />
+                <Money cents={p.amount} currency={cur} className="font-medium" />
                 <button className="rounded-full p-2 text-muted hover:text-expense" onClick={() => repo().deleteDebtPayment(p.id)} aria-label="Smazat splátku">
                   <X size={16} />
                 </button>

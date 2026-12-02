@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartColumn } from "lucide-react";
+import { CatIcon } from "@/lib/icons";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { PageHeader } from "@/components/header";
@@ -65,7 +67,7 @@ function Analytics() {
     return (
       <>
         <PageHeader title="Analýzy" back="/vice" />
-        <EmptyState icon="📊" title="Zatím není co analyzovat" text="Jakmile přidáš pár transakcí, uvidíš tu trendy, průměry a kalendář útrat." href="/transakce/nova" cta="Přidat transakci" />
+        <EmptyState icon={ChartColumn} title="Zatím není co analyzovat" text="Jakmile přidáš pár transakcí, uvidíš tu trendy, průměry a kalendář útrat" href="/transakce/nova" cta="Přidat transakci" />
       </>
     );
 
@@ -93,7 +95,7 @@ function Analytics() {
       <MissingRates currencies={data.missing} />
 
       <section className="card mb-4 p-4">
-        <h2 className="mb-3 font-semibold">Příjmy a výdaje za 12 měsíců</h2>
+        <h2 className="mb-3 font-medium">Příjmy a výdaje za 12 měsíců</h2>
         <TrendChart data={trend} currency={cur} />
       </section>
 
@@ -103,7 +105,7 @@ function Analytics() {
       </section>
 
       <section className="card mb-4 p-4">
-        <h2 className="font-semibold">Průměrná měsíční útrata</h2>
+        <h2 className="font-medium">Průměrná měsíční útrata</h2>
         <p className="mb-3 text-xs text-muted">{avg.months > 0 ? `Za ${avg.months} ${avg.months === 1 ? "ukončený měsíc" : avg.months < 5 ? "ukončené měsíce" : "ukončených měsíců"}` : "Průměr bude k dispozici po prvním ukončeném měsíci."}</p>
         <ul className="space-y-2.5">
           {avgRows.map(([id, value]) => {
@@ -112,9 +114,9 @@ function Analytics() {
               <li key={id} className="text-sm">
                 <span className="mb-1 flex justify-between gap-2">
                   <span className="truncate">
-                    {c?.icon ?? "❔"} {c?.name ?? "Bez kategorie"}
+                    {c?.name ?? "Bez kategorie"}
                   </span>
-                  <Money cents={value} currency={cur} className="font-semibold" />
+                  <Money cents={value} currency={cur} className="font-medium" />
                 </span>
                 <span className="block h-1.5 overflow-hidden rounded-full bg-surface-2">
                   <span className="block h-full rounded-full bg-brand" style={{ width: `${(value / avgMax) * 100}%` }} />
@@ -127,7 +129,7 @@ function Analytics() {
 
       <section className="card mb-4 p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="font-semibold">Největší výdaje</h2>
+          <h2 className="font-medium">Největší výdaje</h2>
           <select className="rounded-lg border border-line bg-surface px-2 py-1 text-sm" value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label="Období">
             {PERIODS.map((p) => (
               <option key={p.v} value={p.v}>
@@ -137,7 +139,7 @@ function Analytics() {
           </select>
         </div>
         {top.length === 0 ? (
-          <p className="text-sm text-muted">V tomto období žádné výdaje.</p>
+          <p className="text-sm text-muted">V tomto období žádné výdaje</p>
         ) : (
           <ol className="divide-y divide-line">
             {top.map((t, i) => {
@@ -146,12 +148,12 @@ function Analytics() {
                 <li key={t.id}>
                   <Link href={`/transakce/upravit?id=${t.id}`} className="flex items-center gap-3 py-2.5">
                     <span className="num w-5 text-sm text-muted">{i + 1}.</span>
-                    <span aria-hidden>{v.icon}</span>
+                    <CatIcon icon={v.icon} className="text-muted" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{v.title}</span>
                       <span className="block text-xs text-muted">{formatDate(t.date)}</span>
                     </span>
-                    <Money cents={t.amount} currency={cur} className="text-sm font-semibold" />
+                    <Money cents={t.amount} currency={cur} className="text-sm font-medium" />
                   </Link>
                 </li>
               );
@@ -161,13 +163,13 @@ function Analytics() {
       </section>
 
       <section className="card p-4">
-        <h2 className="mb-1 font-semibold">Kalendář útrat</h2>
+        <h2 className="mb-1 font-medium">Kalendář útrat</h2>
         <div className="mb-2">
           <MonthSwitcher month={calMonth} today={today} path="/analyzy" keyName="kalendar" />
         </div>
         <SpendingCalendar days={calendar.days} leading={calendar.leading} currency={cur} today={today} />
         <p className="mt-2 text-sm text-muted">
-          Celkem za měsíc <Money cents={calTotal} currency={cur} className="font-semibold text-fg" />
+          Celkem za měsíc <Money cents={calTotal} currency={cur} className="font-medium text-fg" />
         </p>
       </section>
     </>
@@ -181,7 +183,7 @@ function RateTile({ label, rate }: { label: string; rate: number | null }) {
       {rate === null ? (
         <p className="mt-1 text-sm text-muted">bez příjmů</p>
       ) : (
-        <p className={`money num text-2xl font-bold ${rate < 0 ? "text-over" : ""}`}>{rate.toLocaleString("cs-CZ")} %</p>
+        <p className={`money num text-2xl font-medium ${rate < 0 ? "text-over" : ""}`}>{rate.toLocaleString("cs-CZ")} %</p>
       )}
       <p className="text-xs text-muted">příjmů zůstalo</p>
     </div>

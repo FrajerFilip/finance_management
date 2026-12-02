@@ -1,5 +1,7 @@
 "use client";
 
+import { Tv } from "lucide-react";
+import { IconBox } from "@/lib/icons";
 import Link from "next/link";
 import { PageHeader } from "@/components/header";
 import { Skeleton } from "@/components/app-shell";
@@ -35,17 +37,17 @@ export default function SubscriptionsPage() {
       <PageHeader title="Předplatné a pravidelné platby" back="/vice" />
       <MissingRates currencies={[...new Set(items.filter((i) => i.missing).map((i) => i.own))]} />
       {items.length === 0 ? (
-        <EmptyState icon="📺" title="Žádné pravidelné výdaje" text="Přidej výdaj s volbou „Opakovat“ – třeba nájem, Netflix nebo telefon." href="/transakce/nova" cta="Přidat platbu" />
+        <EmptyState icon={Tv} title="Žádné pravidelné výdaje" text="Přidej výdaj s volbou „Opakovat“ – třeba nájem, Netflix nebo telefon" href="/transakce/nova" cta="Přidat platbu" />
       ) : (
         <>
           <section className="card mb-4 grid grid-cols-2 gap-3 p-4">
             <div>
               <p className="text-sm text-muted">Měsíčně</p>
-              <Money cents={monthly} currency={cur} className="text-2xl font-bold" />
+              <Money cents={monthly} currency={cur} className="text-2xl font-medium" />
             </div>
             <div>
               <p className="text-sm text-muted">Ročně</p>
-              <Money cents={monthly * 12} currency={cur} className="text-2xl font-bold" />
+              <Money cents={monthly * 12} currency={cur} className="text-2xl font-medium" />
             </div>
             <p className="col-span-2 text-xs text-muted">
               {active.length} aktivních plateb. Týdenní a denní platby jsou přepočtené na průměrný měsíc, roční na 1/12.
@@ -54,9 +56,7 @@ export default function SubscriptionsPage() {
           <ul className="card divide-y divide-line overflow-hidden">
             {items.map(({ r, monthly: m, c, own }) => (
               <li key={r.id} className={`flex items-center gap-3 px-4 py-3 ${r.active ? "" : "opacity-50"}`}>
-                <span className="text-xl" aria-hidden>
-                  {c?.icon ?? "❔"}
-                </span>
+                <IconBox icon={c?.icon ?? "?"} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{r.note || c?.name || "Platba"}</span>
                   <span className="block truncate text-sm text-muted">
@@ -65,7 +65,7 @@ export default function SubscriptionsPage() {
                   </span>
                 </span>
                 <span className="text-right">
-                  <Money cents={m} currency={cur} className="block font-semibold" />
+                  <Money cents={m} currency={cur} className="block font-medium" />
                   <span className="text-xs text-muted">/ měsíc</span>
                 </span>
               </li>

@@ -37,7 +37,7 @@ export function BudgetEditor({ categoryId, limit, categories, spent, currency = 
           <select className="input" name="category_id" required>
             {categories?.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.icon} {c.name}
+                {c.name}
                 {spent?.get(c.id) ? ` (utraceno ${formatMoney(spent.get(c.id)!, currency)})` : ""}
               </option>
             ))}

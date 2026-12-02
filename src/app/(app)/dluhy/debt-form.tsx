@@ -20,7 +20,7 @@ export function DebtForm({ debt, currency, onDone }: { debt?: Debt; currency: st
       <input type="hidden" name="direction" value={direction} />
       <div className="grid grid-cols-2 rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Směr">
         {(["owed_to_me", "i_owe"] as const).map((d) => (
-          <button key={d} type="button" role="tab" aria-selected={direction === d} onClick={() => setDirection(d)} className={`rounded-lg py-2 text-sm font-semibold ${direction === d ? "bg-surface shadow-sm" : "text-muted"}`}>
+          <button key={d} type="button" role="tab" aria-selected={direction === d} onClick={() => setDirection(d)} className={`rounded-lg py-2 text-sm font-medium ${direction === d ? "bg-surface shadow-sm" : "text-muted"}`}>
             {d === "owed_to_me" ? "Půjčil/a jsem" : "Dlužím"}
           </button>
         ))}

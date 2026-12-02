@@ -1,5 +1,6 @@
 "use client";
 
+import { Briefcase } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
@@ -43,8 +44,8 @@ export default function BusinessPage() {
       <>
         <PageHeader title="Podnikání" back="/vice" />
         <div className="card space-y-3 p-5 text-center">
-          <div className="text-4xl">💼</div>
-          <p className="font-semibold">Režim podnikání pro OSVČ</p>
+          <Briefcase size={28} strokeWidth={1.5} className="mx-auto text-muted" />
+          <p className="font-medium">Režim podnikání pro OSVČ</p>
           <p className="text-sm text-muted">Označuj firemní příjmy a výdaje, přidávej štítky a sleduj roční přehled a export pro daňové přiznání.</p>
           <button className="btn-primary w-full" onClick={() => repo().updateSettings({ business_mode: true })}>
             Zapnout režim podnikání
@@ -80,33 +81,33 @@ export default function BusinessPage() {
         <button className="rounded-full p-2 hover:bg-surface-2" onClick={() => setYear(year - 1)} aria-label="Předchozí rok">
           <ChevronLeft size={20} />
         </button>
-        <span className="font-semibold">Rok {year}</span>
+        <span className="font-medium">Rok {year}</span>
         <button className="rounded-full p-2 hover:bg-surface-2 disabled:opacity-30" onClick={() => setYear(year + 1)} disabled={year >= Number(today.slice(0, 4))} aria-label="Další rok">
           <ChevronRight size={20} />
         </button>
       </div>
 
       {txs.length === 0 ? (
-        <EmptyState icon="💼" title={`V roce ${year} žádné firemní transakce`} text="Při přidávání transakce zapni přepínač „Firemní transakce“." href="/transakce/nova" cta="Přidat transakci" />
+        <EmptyState icon={Briefcase} title={`V roce ${year} žádné firemní transakce`} text="Při přidávání transakce zapni přepínač „Firemní transakce“" href="/transakce/nova" cta="Přidat transakci" />
       ) : (
         <>
           <section className="card mb-4 grid grid-cols-3 gap-3 p-4">
             <div>
               <p className="text-xs text-muted">Příjmy</p>
-              <Money cents={s.income} currency={cur} className="font-bold text-income" />
+              <Money cents={s.income} currency={cur} className="font-medium text-income" />
             </div>
             <div>
               <p className="text-xs text-muted">Výdaje</p>
-              <Money cents={s.expense} currency={cur} className="font-bold text-expense" />
+              <Money cents={s.expense} currency={cur} className="font-medium text-expense" />
             </div>
             <div>
               <p className="text-xs text-muted">Rozdíl</p>
-              <Money cents={s.profit} currency={cur} className={`font-bold ${s.profit < 0 ? "text-over" : ""}`} />
+              <Money cents={s.profit} currency={cur} className={`font-medium ${s.profit < 0 ? "text-over" : ""}`} />
             </div>
           </section>
 
           <section className="card mb-4 space-y-3 p-4">
-            <h2 className="font-semibold">Skutečné výdaje vs. paušál</h2>
+            <h2 className="font-medium">Skutečné výdaje vs. paušál</h2>
             <select className="input" value={rate} onChange={(e) => setRate(Number(e.target.value))} aria-label="Paušální výdaje">
               {FLAT_RATES.map((f) => (
                 <option key={f.pct} value={f.pct}>
@@ -117,11 +118,11 @@ export default function BusinessPage() {
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-xl bg-surface-2 p-3">
                 <p className="text-muted">Skutečné výdaje</p>
-                <Money cents={s.expense} currency={cur} className="font-semibold" />
+                <Money cents={s.expense} currency={cur} className="font-medium" />
               </div>
               <div className="rounded-xl bg-surface-2 p-3">
                 <p className="text-muted">Paušál {flat.pct} %</p>
-                <Money cents={flatExp} currency={cur} className="font-semibold" />
+                <Money cents={flatExp} currency={cur} className="font-medium" />
               </div>
             </div>
             <p className="text-sm">
@@ -129,7 +130,7 @@ export default function BusinessPage() {
               {flatExp !== s.expense && (
                 <>
                   {" "}
-                  o <Money cents={Math.abs(flatExp - s.expense)} currency={cur} className="font-semibold" /> nižší základ daně.
+                  o <Money cents={Math.abs(flatExp - s.expense)} currency={cur} className="font-medium" /> nižší základ daně.
                 </>
               )}
             </p>
@@ -137,7 +138,7 @@ export default function BusinessPage() {
           </section>
 
           <section className="card mb-4 p-4">
-            <h2 className="mb-3 font-semibold">Po měsících</h2>
+            <h2 className="mb-3 font-medium">Po měsících</h2>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-muted">
@@ -166,12 +167,12 @@ export default function BusinessPage() {
 
           {byCat.length > 0 && (
             <section className="card mb-4 p-4">
-              <h2 className="mb-3 font-semibold">Výdaje podle kategorií</h2>
+              <h2 className="mb-3 font-medium">Výdaje podle kategorií</h2>
               <ul className="space-y-1.5 text-sm">
                 {byCat.map(([id, v]) => (
                   <li key={id} className="flex justify-between gap-2">
                     <span>
-                      {catMap.get(id)?.icon ?? "❔"} {catMap.get(id)?.name ?? "Bez kategorie"}
+                      {catMap.get(id)?.name ?? "Bez kategorie"}
                     </span>
                     <Money cents={v} currency={cur} />
                   </li>
@@ -182,7 +183,7 @@ export default function BusinessPage() {
 
           {tags.length > 0 && (
             <section className="card mb-4 p-4">
-              <h2 className="mb-3 font-semibold">Štítky</h2>
+              <h2 className="mb-3 font-medium">Štítky</h2>
               <ul className="space-y-1.5 text-sm">
                 {tags.map(([tag, v]) => (
                   <li key={tag} className="flex justify-between gap-2">

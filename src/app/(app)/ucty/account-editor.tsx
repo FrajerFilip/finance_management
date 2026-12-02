@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Landmark, Plus } from "lucide-react";
 import { saveAccount, useFormAction } from "@/lib/actions";
 import { repo } from "@/lib/store";
 import { AccountTypeSelect, ColorPicker, CURRENCIES, FieldError, FormError } from "@/components/fields";
@@ -17,12 +17,14 @@ export function AccountEditor({ account, label, balance, baseCurrency = "CZK" }:
 
   const header = account ? (
     <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2" aria-expanded={open}>
-      <span className="h-9 w-9 shrink-0 rounded-full" style={{ background: account.color }} aria-hidden />
+      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted">
+        <Landmark size={18} strokeWidth={1.5} aria-hidden />
+        <span className="absolute right-0.5 bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface" style={{ background: account.color }} aria-hidden />
+      </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{account.name}</span>
+        <span className="block truncate">{account.name}</span>
         <span className="text-sm text-muted">
-          {label}
-          {account.currency !== baseCurrency && ` · ${account.currency}`}
+          {[label !== account.name ? label : null, account.currency !== baseCurrency ? account.currency : null].filter(Boolean).join(" · ") || "Účet"}
         </span>
       </span>
       {balance}
@@ -64,7 +66,7 @@ export function AccountEditor({ account, label, balance, baseCurrency = "CZK" }:
                 <option key={c}>{c}</option>
               ))}
             </select>
-            {account && <span className="mt-1 block text-xs text-muted">Změna měny nepřepočítává existující transakce – jen určuje, v jaké měně jsou.</span>}
+            {account && <span className="mt-1 block text-xs text-muted">Změna měny nepřepočítává existující transakce – jen určuje, v jaké měně jsou</span>}
           </label>
           <div>
             <span className="label">Barva</span>
@@ -80,7 +82,7 @@ export function AccountEditor({ account, label, balance, baseCurrency = "CZK" }:
             </button>
           </div>
           {account && (
-            <button type="button" className="text-sm font-semibold text-muted underline" onClick={() => repo().setAccountArchived(account.id, !account.archived)}>
+            <button type="button" className="text-sm font-medium text-muted underline" onClick={() => repo().setAccountArchived(account.id, !account.archived)}>
               {account.archived ? "Obnovit účet" : "Archivovat účet (transakce zůstanou)"}
             </button>
           )}

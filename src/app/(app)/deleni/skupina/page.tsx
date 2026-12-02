@@ -1,5 +1,6 @@
 "use client";
 
+import { Handshake, ReceiptText, SearchX } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Pencil, X } from "lucide-react";
@@ -40,7 +41,7 @@ function SplitGroupDetail() {
     return (
       <>
         <PageHeader title="Skupina" back="/deleni" />
-        {!loading && <EmptyState icon="🤷" title="Skupina nenalezena" href="/deleni" cta="Zpět" />}
+        {!loading && <EmptyState icon={SearchX} title="Skupina nenalezena" href="/deleni" cta="Zpět" />}
       </>
     );
   const cur = group.currency;
@@ -89,23 +90,23 @@ function SplitGroupDetail() {
 
       <section className="card mb-4 p-4">
         <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="font-semibold">Kdo komu dluží</h2>
+          <h2 className="font-medium">Kdo komu dluží</h2>
           <span className="text-xs text-muted">
             útraty celkem <Money cents={total} currency={cur} />
           </span>
         </div>
         {transfers.length === 0 ? (
-          <p className="text-sm text-muted">{entries.length ? "Všichni jsou vyrovnaní. 🎉" : "Zatím žádné útraty."}</p>
+          <p className="text-sm text-muted">{entries.length ? "Všichni jsou vyrovnaní" : "Zatím žádné útraty"}</p>
         ) : (
           <ul className="space-y-2">
             {transfers.map((t) => (
               <li key={t.from + t.to} className="flex items-center gap-2 rounded-xl bg-surface-2 p-3 text-sm">
-                <span className="font-semibold">{names.get(t.from)}</span>
+                <span className="font-medium">{names.get(t.from)}</span>
                 <ArrowRight size={14} className="text-muted" aria-label="platí" />
-                <span className="flex-1 font-semibold">{names.get(t.to)}</span>
-                <Money cents={t.amount} currency={cur} className="font-semibold" />
+                <span className="flex-1 font-medium">{names.get(t.to)}</span>
+                <Money cents={t.amount} currency={cur} className="font-medium" />
                 <button
-                  className="ml-1 rounded-lg border border-line bg-surface px-2 py-1 text-xs font-semibold"
+                  className="ml-1 rounded-lg border border-line bg-surface px-2 py-1 text-xs font-medium"
                   onClick={() => repo().addSplitEntry({ group_id: group.id, kind: "settlement", title: "Vyrovnání", amount: t.amount, date: todayISO(), paid_by: t.from, shares: [{ member_id: t.to, amount: t.amount }] })}
                 >
                   Vyrovnáno
@@ -125,19 +126,19 @@ function SplitGroupDetail() {
       </section>
 
       <section className="card mb-4 p-4">
-        <h2 className="mb-3 font-semibold">Nová společná útrata</h2>
+        <h2 className="mb-3 font-medium">Nová společná útrata</h2>
         <ExpenseForm group={group} />
       </section>
 
       <section>
-        <h2 className="mb-2 px-1 font-semibold">Historie</h2>
+        <h2 className="mb-2 px-1 font-medium">Historie</h2>
         {entries.length === 0 ? (
-          <p className="px-1 text-sm text-muted">Zatím nic.</p>
+          <p className="px-1 text-sm text-muted">Zatím nic</p>
         ) : (
           <ul className="card divide-y divide-line overflow-hidden">
             {entries.map((e) => (
               <li key={e.id} className="flex items-center gap-3 px-4 py-3">
-                <span aria-hidden>{e.kind === "settlement" ? "🤝" : "🧾"}</span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted">{e.kind === "settlement" ? <Handshake size={18} strokeWidth={1.5} aria-hidden /> : <ReceiptText size={18} strokeWidth={1.5} aria-hidden />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{e.kind === "settlement" ? `${names.get(e.paid_by)} → ${names.get(e.shares[0]?.member_id)}` : e.title || "Útrata"}</span>
                   <span className="block text-sm text-muted">
@@ -145,7 +146,7 @@ function SplitGroupDetail() {
                     {e.kind === "expense" && ` · platil/a ${names.get(e.paid_by)} · pro ${e.shares.filter((s) => s.amount > 0).map((s) => names.get(s.member_id)).join(", ")}`}
                   </span>
                 </span>
-                <Money cents={e.amount} currency={cur} className="font-semibold" />
+                <Money cents={e.amount} currency={cur} className="font-medium" />
                 <button className="rounded-full p-2 text-muted hover:text-expense" onClick={() => repo().deleteSplitEntry(e.id)} aria-label="Smazat záznam">
                   <X size={16} />
                 </button>
@@ -222,7 +223,7 @@ function ExpenseForm({ group }: { group: SplitGroup }) {
       </div>
       <div className="grid grid-cols-2 rounded-xl bg-surface-2 p-1">
         {(["equal", "exact"] as const).map((m) => (
-          <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-lg py-2 text-sm font-semibold ${mode === m ? "bg-surface shadow-sm" : "text-muted"}`} aria-pressed={mode === m}>
+          <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-lg py-2 text-sm font-medium ${mode === m ? "bg-surface shadow-sm" : "text-muted"}`} aria-pressed={mode === m}>
             {m === "equal" ? "Rovným dílem" : "Přesné částky"}
           </button>
         ))}

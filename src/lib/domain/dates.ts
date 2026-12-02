@@ -42,6 +42,13 @@ export function formatDate(s: ISODate): string {
 const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
 const WEEKDAYS = ["neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"];
 
+const MONTHS_LOCATIVE = ["lednu", "únoru", "březnu", "dubnu", "květnu", "červnu", "červenci", "srpnu", "září", "říjnu", "listopadu", "prosinci"];
+
+/** „v prosinci“ – 6. pád názvu měsíce */
+export function monthLocative(m: number): string {
+  return MONTHS_LOCATIVE[m - 1];
+}
+
 export function monthName(m: number): string {
   return MONTHS[m - 1];
 }

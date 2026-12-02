@@ -18,30 +18,30 @@ export default function SettingsPage() {
       <PageHeader title="Nastavení" back="/vice" />
       <div className="space-y-4">
         <section className="card p-4">
-          <h2 className="mb-3 font-semibold">Měna a měsíční plán</h2>
+          <h2 className="mb-3 font-medium">Měna a měsíční plán</h2>
           <ProfileForm profile={profile} />
         </section>
         <section className="card space-y-4 p-4">
-          <h2 className="font-semibold">Vzhled a soukromí</h2>
+          <h2 className="font-medium">Vzhled a soukromí</h2>
           <ThemeSwitch />
           <PrivacySwitch />
         </section>
         <section className="card space-y-4 p-4">
-          <h2 className="font-semibold">Funkce</h2>
+          <h2 className="font-medium">Funkce</h2>
           <BusinessToggle profile={profile} />
           <WastefulPicker profile={profile} categories={categories} />
         </section>
         <section className="card p-4">
-          <h2 className="mb-3 font-semibold">Zámek aplikace</h2>
+          <h2 className="mb-3 font-medium">Zámek aplikace</h2>
           <LockSettings />
         </section>
         <section className="card p-4" id="zaloha">
-          <h2 className="mb-3 font-semibold">Záloha a export</h2>
+          <h2 className="mb-3 font-medium">Záloha a export</h2>
           <BackupPanel />
         </section>
         {CLOUD_ENABLED && <CloudMigration />}
         <section className="card space-y-3 p-4">
-          <h2 className="font-semibold">{CLOUD_ENABLED ? "Účet" : "Úložiště"}</h2>
+          <h2 className="font-medium">{CLOUD_ENABLED ? "Účet" : "Úložiště"}</h2>
           <AccountSection />
           <DeleteAccount />
         </section>

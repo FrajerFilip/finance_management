@@ -17,16 +17,22 @@ export interface SummaryImage {
 
 const W = 1080;
 const H = 1350;
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const FONT = '"IBM Plex Sans", system-ui, sans-serif';
+const MONO = FONT; // částky: stejná rodina, číslice pevné šířky
 
-function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, weight = 700): number {
+function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, weight = 500, family = FONT): number {
   let s = size;
-  ctx.font = `${weight} ${s}px ${FONT}`;
+  ctx.font = `${weight} ${s}px ${family}`;
   while (ctx.measureText(text).width > maxWidth && s > 18) {
     s -= 2;
-    ctx.font = `${weight} ${s}px ${FONT}`;
+    ctx.font = `${weight} ${s}px ${family}`;
   }
   return s;
+}
+
+/** Písma musí být načtená, jinak by canvas kreslil náhradním písmem. */
+export async function ensureFonts() {
+  await Promise.all([document.fonts.load(`500 40px ${FONT}`), document.fonts.load(`400 40px ${FONT}`)]).catch(() => {});
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -52,10 +58,10 @@ export function drawSummary(canvas: HTMLCanvasElement, d: SummaryImage) {
 
   // hlavička
   ctx.fillStyle = c.accent;
-  ctx.font = `600 34px ${FONT}`;
+  ctx.font = `500 32px ${FONT}`;
   ctx.fillText(d.subtitle, 80, 130);
   ctx.fillStyle = c.fg;
-  fit(ctx, d.title, W - 160, 76);
+  fit(ctx, d.title, W - 160, 76, 500);
   ctx.fillText(d.title, 80, 220);
 
   // hlavní číslo
@@ -64,10 +70,10 @@ export function drawSummary(canvas: HTMLCanvasElement, d: SummaryImage) {
   ctx.fill();
   ctx.fillStyle = c.heroFg;
   ctx.globalAlpha = 0.85;
-  ctx.font = `500 36px ${FONT}`;
+  ctx.font = `400 34px ${FONT}`;
   ctx.fillText(d.hero.label, 130, 360);
   ctx.globalAlpha = 1;
-  fit(ctx, d.hero.value, W - 260, 110, 800);
+  fit(ctx, d.hero.value, W - 260, 100, 500, MONO);
   ctx.fillText(d.hero.value, 130, 480);
 
   // dlaždice 2 × n
@@ -81,20 +87,20 @@ export function drawSummary(canvas: HTMLCanvasElement, d: SummaryImage) {
     ctx.fillStyle = c.card;
     ctx.fill();
     ctx.fillStyle = c.muted;
-    fit(ctx, t.label, tw - 70, 30, 500);
+    fit(ctx, t.label, tw - 70, 28, 400);
     ctx.fillText(t.label, x + 36, y + 58);
     ctx.fillStyle = c.fg;
-    fit(ctx, t.value, tw - 70, 56, 800);
+    fit(ctx, t.value, tw - 70, 48, 500, /\d/.test(t.value) ? MONO : FONT);
     ctx.fillText(t.value, x + 36, y + 128);
     if (t.sub) {
       ctx.fillStyle = c.muted;
-      fit(ctx, t.sub, tw - 70, 26, 500);
+      fit(ctx, t.sub, tw - 70, 24, 400);
       ctx.fillText(t.sub, x + 36, y + 166);
     }
   });
 
   ctx.fillStyle = c.muted;
-  ctx.font = `500 28px ${FONT}`;
+  ctx.font = `400 26px ${FONT}`;
   ctx.fillText(d.footer, 80, H - 70);
 }
 

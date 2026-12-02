@@ -1,5 +1,6 @@
 "use client";
 
+import { FileSpreadsheet } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { repo } from "@/lib/store";
@@ -86,21 +87,21 @@ export function CsvImporter({ accounts }: { accounts: { id: string; name: string
     </label>
   );
 
-  if (accounts.length === 0) return <p>Nejdřív si vytvoř účet.</p>;
+  if (accounts.length === 0) return <p>Nejdřív si vytvoř účet</p>;
 
   return (
     <div className="space-y-4">
       {result && (
         <div className="rounded-xl bg-income/10 p-3 text-sm">
           {result}{" "}
-          <Link className="font-semibold text-brand" href="/transakce">
+          <Link className="font-medium text-brand" href="/transakce">
             Zobrazit transakce
           </Link>
         </div>
       )}
       <label className="card flex cursor-pointer flex-col items-center gap-1 border-dashed p-6 text-center">
-        <span className="text-3xl">📄</span>
-        <span className="font-semibold">{fileName || "Vybrat soubor CSV"}</span>
+        <FileSpreadsheet size={28} strokeWidth={1.5} className="text-muted" />
+        <span className="font-medium">{fileName || "Vybrat soubor CSV"}</span>
         <span className="text-sm text-muted">Datum, částka (záporná = výdaj) a popis</span>
         <input
           type="file"
@@ -117,7 +118,7 @@ export function CsvImporter({ accounts }: { accounts: { id: string; name: string
       {rows && mapped && (
         <>
           <div className="card grid grid-cols-2 gap-3 p-4">
-            <h2 className="col-span-2 font-semibold">Mapování sloupců</h2>
+            <h2 className="col-span-2 font-medium">Mapování sloupců</h2>
             {select("date", "Datum")}
             {select("amount", "Částka")}
             {select("description", "Popis", true)}

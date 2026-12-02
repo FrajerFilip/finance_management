@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { repo } from "@/lib/store";
 import { isBackup } from "@/lib/store/repo";
@@ -30,13 +31,11 @@ export function BackupReminder({ hasData }: { hasData: boolean }) {
   }, [hasData]);
   if (!show) return null;
   return (
-    <div className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-3 text-sm">
-      <span className="text-xl" aria-hidden>
-        💾
-      </span>
-      <span className="flex-1">Data máš jen v tomto zařízení. Stáhni si zálohu, ať o ně nepřijdeš.</span>
+    <div className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-sm">
+      <Save size={18} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />
+      <span className="flex-1">Data máš jen v tomto zařízení. Stáhni si zálohu, ať o ně nepřijdeš</span>
       <button
-        className="font-semibold text-brand"
+        className="font-medium text-brand"
         onClick={async () => {
           await downloadBackup();
           setShow(false);
@@ -98,7 +97,7 @@ export function BackupPanel() {
         <p className={`rounded-xl p-3 text-sm ${msg.ok ? "bg-income/10" : "bg-expense/10 text-expense"}`}>
           {msg.text}{" "}
           {msg.ok && (
-            <Link href="/" className="font-semibold text-brand">
+            <Link href="/" className="font-medium text-brand">
               Na přehled
             </Link>
           )}
