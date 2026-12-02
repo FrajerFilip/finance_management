@@ -19,11 +19,11 @@ export default function OnboardingPage() {
   if (!ready) return null;
   return (
     <main className="mx-auto max-w-md px-5 py-8">
-      <h1 className="text-2xl font-bold">Vítej! 👋</h1>
-      <p className="mb-6 text-muted">Tři rychlé údaje a můžeš začít. Všechno půjde později změnit.</p>
+      <h1 className="text-2xl font-medium">Začínáme</h1>
+      <p className="mb-8 text-muted">Tři údaje a můžeš začít zapisovat. Všechno půjde později změnit.</p>
       {!CLOUD_ENABLED && (
         <p className="mb-6 rounded-xl bg-surface-2 p-3 text-sm">
-          🔒 Data se ukládají jen v tomto zařízení – nikam se neposílají. Nezapomeň si občas stáhnout zálohu (Více → Záloha a export).
+          Data se ukládají jen v tomto zařízení a nikam se neposílají. Občas si stáhni zálohu ve Více → Záloha a export.
         </p>
       )}
       <OnboardingForm />

@@ -92,7 +92,7 @@ export function TxList({ groups, currency, initialDelete }: { groups: DayGroup[]
           return (
             <section key={g.date}>
               <div className="mb-1.5 flex items-baseline justify-between px-1 text-sm">
-                <h3 className="font-semibold first-letter:uppercase">{g.label}</h3>
+                <h3 className="font-medium first-letter:uppercase">{g.label}</h3>
                 {dayNet !== 0 && <Money cents={dayNet} currency={currency} className="text-muted" />}
               </div>
               <ul className="card divide-y divide-line overflow-hidden">
@@ -116,7 +116,7 @@ export function TxList({ groups, currency, initialDelete }: { groups: DayGroup[]
       {pendingDelete && (
         <div className="fixed inset-x-0 bottom-24 z-40 mx-auto flex max-w-sm items-center gap-3 rounded-xl bg-fg px-4 py-3 text-bg shadow-xl" role="status">
           <span className="flex-1 truncate text-sm">Smazáno: {pendingDelete.title}</span>
-          <button onClick={undo} className="font-bold text-brand">
+          <button onClick={undo} className="font-medium text-brand">
             Zpět
           </button>
         </div>

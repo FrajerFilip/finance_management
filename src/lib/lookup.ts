@@ -20,7 +20,7 @@ export function makeTxViewer(categories: Category[], accounts: (Pick<Account, "i
       return {
         tx,
         currency: cur.get(tx.account_id),
-        icon: "🔁",
+        icon: "repeat",
         color: "#64748b",
         title: tx.note || "Převod",
         subtitle: `${acc.get(tx.account_id) ?? "?"} → ${acc.get(tx.transfer_account_id ?? "") ?? "?"}`,
@@ -32,7 +32,7 @@ export function makeTxViewer(categories: Category[], accounts: (Pick<Account, "i
     return {
       tx,
       currency: cur.get(tx.account_id),
-      icon: c?.icon ?? (tx.type === "income" ? "💰" : "❔"),
+      icon: c?.icon ?? (tx.type === "income" ? "coins" : "?"),
       color: c?.color ?? "#64748b",
       title: tx.note || catName,
       subtitle: [tx.note ? catName : null, acc.get(tx.account_id)].filter(Boolean).join(" · "),

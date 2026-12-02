@@ -27,3 +27,10 @@ describe("dates", () => {
     expect(dayLabel("2026-11-23", "2026-11-30")).toBe("pondělí 23. 11. 2026");
   });
 });
+
+import { monthLocative } from "./dates";
+describe("monthLocative", () => {
+  it("v prosinci / v září / v červenci", () => {
+    expect([monthLocative(12), monthLocative(9), monthLocative(7), monthLocative(1)]).toEqual(["prosinci", "září", "červenci", "lednu"]);
+  });
+});

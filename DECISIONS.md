@@ -73,3 +73,15 @@ Nejasnosti ze specifikace a zvolená výchozí řešení.
 - **Smazání účtu (GDPR)**: RPC `delete_my_account` smaže uživatele v `auth.users`, data kaskádově zmizí.
 - **Service worker** cachuje stránky (jsou to jen „kostry“ bez dat) a statické soubory, takže aplikace funguje i offline. Odpovědi Supabase API se necachují.
 - **Placené klíče (Fáze 3)** nikdy nepůjdou do prohlížeče – takové funkce budou potřebovat serverovou funkci (např. Supabase Edge Function).
+
+## Design (redesign podle skillu unslop)
+- **Směr:** osobní účetní kniha v kapse – klidná, přesná, trochu hřejivá. Svět papíru a účtenek.
+- **Písmo:** IBM Plex Sans (hostované s aplikací přes @fontsource, funguje offline), váhy 400/500 (600 výjimečně). Částky s číslicemi pevné šířky (`.num`). Mono písmo jsem zkusil a zahodil: český formát čísel s mezerami tisíců v něm vypadá roztrhaně.
+- **Barvy:** neutrální rampa s nádechem papíru, tři role textu (fg / muted / faint), jeden akcent (zelená „inkoust“). Barvy kategorií jen v obsahu (skládaný pruh výdajů, tečky). Stavy rozpočtu (ok / warn / over) vždy s ikonou a procenty.
+- **Ikony:** jedna sada (lucide), 18 px, tah 1,5, v barvě textu. Emoji z rozhraní pryč. Kategorie a cíle ukládají klíč ikony (`cart`, `home`…); starší data s emoji se mapují v `src/lib/icons.tsx`, takže není potřeba migrace.
+- **Momenty:** hlavní karta přehledu (velká částka, pruh čerpání se značkou „kde v měsíci jsme“) a celkový zůstatek jako platební karta vykreslená v kódu na stránce Účty.
+- **Podpis:** tečkované vodítko mezi popiskem a částkou (`.leader`), jako na účtence – jen v souhrnných seznamech.
+- **Grafy:** podíl kategorií = jeden skládaný pruh + seřazený seznam (místo koláče). Trend: výdaje v akcentu, příjmy tlumeně.
+- **Texty:** bez vykřičníků, pozdravů a teček na konci krátkých popisků.
+- **Pohyb:** žádné pulzování ani barevné stíny; přechody jen barvy/průhlednosti/transformace, 150 ms; respektuje `prefers-reduced-motion`.
+- **Výchozí barvy kategorií** jsou ztlumené do tónů „papírového“ světa; existující data se nemění.

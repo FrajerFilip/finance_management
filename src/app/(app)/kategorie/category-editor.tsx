@@ -1,5 +1,6 @@
 "use client";
 
+import { CATEGORY_ICON_CHOICES, CatIcon, IconBox, iconKey } from "@/lib/icons";
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { saveCategory, useFormAction } from "@/lib/actions";
@@ -7,12 +8,10 @@ import { repo } from "@/lib/store";
 import { ColorPicker, FieldError, FormError } from "@/components/fields";
 import type { Category, CategoryType } from "@/lib/types";
 
-const ICONS = ["🍽️", "🛒", "🏠", "🚌", "🚗", "🎉", "📺", "💊", "👕", "📚", "🎁", "📦", "☕", "🍺", "🐶", "👶", "✈️", "🏋️", "💡", "📱", "💼", "💰", "📈", "🧰"];
-
 export function CategoryEditor({ category, type, parents }: { category?: Category; type?: CategoryType; parents: Category[] }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useFormAction(saveCategory);
-  const [icon, setIcon] = useState(category?.icon ?? "📦");
+  const [icon, setIcon] = useState(iconKey(category?.icon ?? "package"));
   useEffect(() => {
     if (state?.ok) setOpen(false);
   }, [state]);
@@ -23,10 +22,9 @@ export function CategoryEditor({ category, type, parents }: { category?: Categor
     <div>
       {category ? (
         <button onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-2" aria-expanded={open}>
-          <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: category.color + "22" }} aria-hidden>
-            {category.icon}
-          </span>
+          <IconBox icon={category.icon} size={32} />
           <span className="flex-1">{category.name}</span>
+          <span className="h-2 w-2 rounded-full" style={{ background: category.color }} aria-label="Barva v grafech" />
         </button>
       ) : (
         !open && (
@@ -54,7 +52,7 @@ export function CategoryEditor({ category, type, parents }: { category?: Categor
                   .filter((p) => p.id !== category?.id)
                   .map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.icon} {p.name}
+                      {p.name}
                     </option>
                   ))}
               </select>
@@ -63,21 +61,22 @@ export function CategoryEditor({ category, type, parents }: { category?: Categor
           <div>
             <span className="label">Ikona</span>
             <div className="flex flex-wrap gap-1">
-              {(ICONS.includes(icon) ? ICONS : [icon, ...ICONS]).map((i) => (
+              {CATEGORY_ICON_CHOICES.map((i) => (
                 <button
                   type="button"
                   key={i}
                   onClick={() => setIcon(i)}
-                  className={`h-9 w-9 rounded-lg text-lg ${icon === i ? "bg-brand/15 ring-2 ring-brand" : "hover:bg-surface-2"}`}
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors duration-150 ${icon === i ? "bg-brand/10 text-brand ring-1 ring-brand" : "text-muted hover:bg-surface-2"}`}
                   aria-pressed={icon === i}
+                  aria-label={i}
                 >
-                  {i}
+                  <CatIcon icon={i} />
                 </button>
               ))}
             </div>
           </div>
           <div>
-            <span className="label">Barva</span>
+            <span className="label">Barva v grafech</span>
             <ColorPicker name="color" defaultValue={category?.color ?? "#1f5c4a"} />
           </div>
           <FormError state={state} />
@@ -90,7 +89,7 @@ export function CategoryEditor({ category, type, parents }: { category?: Categor
             </button>
           </div>
           {category && (
-            <button type="button" className="text-sm font-semibold text-muted underline" onClick={() => repo().setCategoryArchived(category.id, !category.archived)}>
+            <button type="button" className="text-sm font-medium text-muted underline" onClick={() => repo().setCategoryArchived(category.id, !category.archived)}>
               {category.archived ? "Znovu zobrazit" : "Skrýt kategorii (transakce zůstanou)"}
             </button>
           )}

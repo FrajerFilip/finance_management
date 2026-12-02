@@ -1,5 +1,6 @@
 "use client";
 
+import { MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -51,9 +52,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   if (sent) {
     return (
       <div className="card p-6 text-center">
-        <div className="mb-2 text-3xl">📬</div>
-        <p className="font-semibold">Zkontroluj e-mail</p>
-        <p className="mt-1 text-sm text-muted">Poslali jsme ti odkaz pro potvrzení registrace.</p>
+        <MailCheck size={28} strokeWidth={1.5} className="mx-auto mb-3 text-muted" />
+        <p className="font-medium">Zkontroluj e-mail</p>
+        <p className="mt-1 text-sm text-muted">Poslali jsme ti odkaz pro potvrzení registrace</p>
       </div>
     );
   }
@@ -84,14 +85,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         {mode === "login" ? (
           <>
             Nemáš účet?{" "}
-            <Link href="/registrace" className="font-semibold text-brand">
+            <Link href="/registrace" className="font-medium text-brand">
               Zaregistruj se
             </Link>
           </>
         ) : (
           <>
             Už máš účet?{" "}
-            <Link href="/prihlaseni" className="font-semibold text-brand">
+            <Link href="/prihlaseni" className="font-medium text-brand">
               Přihlas se
             </Link>
           </>

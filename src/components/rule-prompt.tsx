@@ -28,13 +28,13 @@ export function RulePrompt({ suggestion, category, redirect }: { suggestion: { m
 
   return (
     <div className="card space-y-3 border-brand p-4" role="dialog" aria-label="Vytvořit pravidlo">
-      <p className="flex items-center gap-2 font-semibold">
+      <p className="flex items-center gap-2 font-medium">
         <Wand2 size={18} className="text-brand" /> Uloženo. Zařazovat to příště automaticky?
       </p>
       <p className="text-sm text-muted">
         Transakce, jejichž popis obsahuje tento text, dostanou kategorii{" "}
         <strong className="text-fg">
-          {category?.icon} {category?.name}
+          {category?.name}
         </strong>
         . Platí i pro import z banky a pro dosud nezařazené transakce.
       </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { CatIcon } from "@/lib/icons";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { Camera } from "lucide-react";
@@ -94,7 +95,7 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
             role="tab"
             aria-selected={type === t.v}
             onClick={() => switchType(t.v)}
-            className={`rounded-lg py-2 text-sm font-semibold transition ${type === t.v ? "bg-surface shadow-sm " + (t.v === "expense" ? "text-expense" : t.v === "income" ? "text-income" : "text-fg") : "text-muted"}`}
+            className={`rounded-lg py-2 text-sm font-medium transition ${type === t.v ? "bg-surface shadow-sm " + (t.v === "expense" ? "text-expense" : t.v === "income" ? "text-income" : "text-fg") : "text-muted"}`}
           >
             {t.l}
           </button>
@@ -114,7 +115,7 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
           autoComplete="off"
           placeholder="0"
           defaultValue={initial?.amount ? centsToInput(initial.amount) : ""}
-          className="num w-full bg-transparent text-center text-5xl font-bold outline-none placeholder:text-muted/40"
+          className="num w-full bg-transparent text-center text-5xl font-medium outline-none placeholder:text-muted/40"
           required
         />
         <p className="text-center text-sm text-muted">{fromCur}</p>
@@ -132,12 +133,10 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
                   key={c.id}
                   type="button"
                   onClick={() => setCategoryId(c.id)}
-                  className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-xs ${isSel ? "border-brand bg-brand/10 font-semibold" : "border-line bg-surface"}`}
+                  className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-xs ${isSel ? "border-brand bg-brand/10 font-medium" : "border-line bg-surface"}`}
                   aria-pressed={isSel}
                 >
-                  <span className="text-xl" aria-hidden>
-                    {c.icon}
-                  </span>
+                  <CatIcon icon={c.icon} size={20} className={isSel ? "text-brand" : "text-muted"} />
                   <span className="w-full truncate">{c.name}</span>
                 </button>
               );
@@ -153,7 +152,7 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
                   className={`rounded-full border px-3 py-1.5 text-sm ${categoryId === s.id ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface"}`}
                   aria-pressed={categoryId === s.id}
                 >
-                  {s.icon} {s.name}
+                  {s.name}
                 </button>
               ))}
             </div>
@@ -230,7 +229,7 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
           <input type="hidden" name="business" value={isBusiness ? "1" : ""} />
           <label className="flex items-center justify-between gap-3">
             <span>
-              <span className="block font-medium">💼 Firemní transakce</span>
+              <span className="block font-medium">Firemní transakce</span>
               <span className="block text-xs text-muted">Započítá se do přehledu podnikání (OSVČ)</span>
             </span>
             <input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={isBusiness} onChange={(e) => setIsBusiness(e.target.checked)} />
@@ -261,7 +260,7 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
       {type === "transfer" && accounts.length < 2 && (
         <p className="rounded-xl bg-surface-2 p-3 text-sm">
           Pro převod potřebuješ aspoň dva účty.{" "}
-          <Link href="/ucty" className="font-semibold text-brand">
+          <Link href="/ucty" className="font-medium text-brand">
             Přidat účet
           </Link>
         </p>

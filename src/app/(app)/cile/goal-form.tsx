@@ -2,15 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { saveGoal, useFormAction } from "@/lib/actions";
+import { CatIcon, GOAL_ICON_CHOICES, iconKey } from "@/lib/icons";
 import { ColorPicker, FieldError, FormError } from "@/components/fields";
 import { centsToInput } from "@/lib/domain/money";
 import type { Goal } from "@/lib/types";
 
-const ICONS = ["🎯", "🏖️", "🚗", "🏠", "💻", "📱", "🎓", "💍", "👶", "🐶", "🛡️", "✈️", "🎸", "🚲", "🎁", "💰"];
-
 export function GoalForm({ goal, onDone }: { goal?: Goal; onDone?: () => void }) {
   const [state, action, pending] = useFormAction(saveGoal);
-  const [icon, setIcon] = useState(goal?.icon ?? "🎯");
+  const [icon, setIcon] = useState(iconKey(goal?.icon ?? "target"));
   useEffect(() => {
     if (state?.ok && goal) onDone?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -39,9 +38,16 @@ export function GoalForm({ goal, onDone }: { goal?: Goal; onDone?: () => void })
       <div>
         <span className="label">Ikona</span>
         <div className="flex flex-wrap gap-1">
-          {ICONS.map((i) => (
-            <button type="button" key={i} onClick={() => setIcon(i)} className={`h-9 w-9 rounded-lg text-lg ${icon === i ? "bg-brand/15 ring-2 ring-brand" : "hover:bg-surface-2"}`} aria-pressed={icon === i}>
-              {i}
+          {GOAL_ICON_CHOICES.map((i) => (
+            <button
+              type="button"
+              key={i}
+              onClick={() => setIcon(i)}
+              className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors duration-150 ${icon === i ? "bg-brand/10 text-brand ring-1 ring-brand" : "text-muted hover:bg-surface-2"}`}
+              aria-pressed={icon === i}
+              aria-label={i}
+            >
+              <CatIcon icon={i} />
             </button>
           ))}
         </div>

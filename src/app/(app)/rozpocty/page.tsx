@@ -1,5 +1,7 @@
 "use client";
 
+import { Target } from "lucide-react";
+import { CatIcon } from "@/lib/icons";
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { PageHeader } from "@/components/header";
@@ -74,16 +76,16 @@ function Budgets() {
           <div className="flex items-center gap-2">
             <LevelIcon level={ov.overall.level} />
             <ProgressBar pct={ov.overall.pct} level={ov.overall.level} label="Celkové čerpání" />
-            <span className="num w-14 shrink-0 whitespace-nowrap text-right text-sm font-semibold">{ov.overall.pct} %</span>
+            <span className="num w-14 shrink-0 whitespace-nowrap text-right text-sm font-medium">{ov.overall.pct} %</span>
           </div>
           <p className="text-sm">
             {ov.overall.remaining >= 0 ? "Zbývá " : "Překročeno o "}
-            <Money cents={Math.abs(ov.overall.remaining)} currency={cur} className={`font-semibold ${ov.overall.remaining < 0 ? "text-over" : ""}`} />
+            <Money cents={Math.abs(ov.overall.remaining)} currency={cur} className={`font-medium ${ov.overall.remaining < 0 ? "text-over" : ""}`} />
           </p>
           {daily !== null && (
             <div className="rounded-xl bg-surface-2 p-3">
               <p className="text-sm text-muted">Bezpečná denní útrata</p>
-              <Money cents={daily} currency={cur} className="text-2xl font-bold" />
+              <Money cents={daily} currency={cur} className="text-2xl font-medium" />
               <p className="text-xs text-muted">
                 zbývající rozpočet ÷ {daysLeftInMonth(today, range.end)} {daysLeftInMonth(today, range.end) === 1 ? "den" : daysLeftInMonth(today, range.end) < 5 ? "dny" : "dní"} do konce měsíce (včetně dneška)
               </p>
@@ -92,7 +94,7 @@ function Budgets() {
           {ov.overall.source === "categories" && (
             <p className="text-xs text-muted">
               Celkový měsíční rozpočet můžeš nastavit v{" "}
-              <Link href="/nastaveni" className="font-semibold text-brand">
+              <Link href="/nastaveni" className="font-medium text-brand">
                 Nastavení
               </Link>
               .
@@ -108,7 +110,7 @@ function Budgets() {
               <LevelIcon level={a.status.level} />
               <span>
                 <strong>
-                  {a.category.icon} {a.category.name}
+                  {a.category.name}
                 </strong>
                 {a.alert === 100 ? (a.status.spent > a.status.limit ? ` – limit překročen (${a.status.pct} %)` : " – limit vyčerpán (100 %)") : ` – vyčerpáno ${a.status.pct} % limitu`}
               </span>
@@ -118,14 +120,14 @@ function Budgets() {
       )}
 
       {ov.rows.length === 0 ? (
-        <EmptyState icon="🎯" title="Zatím žádné limity" text="Nastav měsíční limit pro kategorie, kde chceš hlídat útraty – třeba Jídlo nebo Zábava." />
+        <EmptyState icon={Target} title="Zatím žádné limity" text="Nastav měsíční limit pro kategorie, kde chceš hlídat útraty – třeba Jídlo nebo Zábava" />
       ) : (
         <ul className="card mb-4 divide-y divide-line overflow-hidden">
           {ov.rows.map((r) => (
             <li key={r.budget.id}>
               <button className="w-full space-y-2 px-4 py-3 text-left hover:bg-surface-2" onClick={() => setEditing(editing === r.category.id ? null : r.category.id)} aria-expanded={editing === r.category.id}>
                 <span className="flex items-center gap-2">
-                  <span aria-hidden>{r.category.icon}</span>
+                  <CatIcon icon={r.category.icon} className="text-muted" />
                   <span className="flex-1 font-medium">{r.category.name}</span>
                   <span className="num text-sm text-muted">
                     <Money cents={r.status.spent} currency={cur} /> / <Money cents={r.status.limit} currency={cur} />
@@ -134,7 +136,7 @@ function Budgets() {
                 <span className="flex items-center gap-2">
                   <LevelIcon level={r.status.level} size={14} />
                   <ProgressBar pct={r.status.pct} level={r.status.level} label={`Čerpání ${r.category.name}`} />
-                  <span className="num w-14 shrink-0 whitespace-nowrap text-right text-sm font-semibold">{r.status.pct} %</span>
+                  <span className="num w-14 shrink-0 whitespace-nowrap text-right text-sm font-medium">{r.status.pct} %</span>
                 </span>
                 <span className="block text-xs text-muted">
                   {r.status.remaining >= 0 ? "Zbývá " : "Přes limit "}
@@ -153,7 +155,7 @@ function Budgets() {
 
       {free.length > 0 && (
         <section className="card p-4">
-          <h2 className="mb-3 font-semibold">Přidat limit</h2>
+          <h2 className="mb-3 font-medium">Přidat limit</h2>
           <BudgetEditor categories={free} spent={ov.spentByCategory} currency={cur} onDone={() => {}} />
         </section>
       )}

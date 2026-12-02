@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDownLeft, ArrowUpRight, Handshake } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Plus } from "lucide-react";
@@ -28,8 +29,8 @@ export default function DebtsPage() {
   const row = ({ d, s }: { d: DebtWithPaid; s: ReturnType<typeof debtStatus> }) => (
     <li key={d.id}>
       <Link href={`/dluhy/detail?id=${d.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
-        <span className="text-xl" aria-hidden>
-          {d.direction === "owed_to_me" ? "🫴" : "🤲"}
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted">
+          {d.direction === "owed_to_me" ? <ArrowDownLeft size={18} strokeWidth={1.5} aria-label="Dluží mně" /> : <ArrowUpRight size={18} strokeWidth={1.5} aria-label="Dlužím" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{d.person}</span>
@@ -40,7 +41,7 @@ export default function DebtsPage() {
           </span>
         </span>
         <span className="text-right">
-          <Money cents={s.settled ? d.amount : s.remaining} currency={d.currency} className={`block font-semibold ${s.settled ? "text-muted" : d.direction === "owed_to_me" ? "text-income" : "text-expense"}`} />
+          <Money cents={s.settled ? d.amount : s.remaining} currency={d.currency} className={`block font-medium ${s.settled ? "text-muted" : d.direction === "owed_to_me" ? "text-income" : "text-expense"}`} />
           {!s.settled && s.paid > 0 && <span className="text-xs text-muted">splaceno {s.pct} %</span>}
         </span>
       </Link>
@@ -53,21 +54,21 @@ export default function DebtsPage() {
       <section className="mb-4 grid grid-cols-2 gap-3">
         <div className="card p-4">
           <p className="text-xs text-muted">Dluží mně</p>
-          <Money cents={sum("owed_to_me")} currency={profile.currency} className="text-xl font-bold text-income" />
+          <Money cents={sum("owed_to_me")} currency={profile.currency} className="text-xl font-medium text-income" />
         </div>
         <div className="card p-4">
           <p className="text-xs text-muted">Dlužím já</p>
-          <Money cents={sum("i_owe")} currency={profile.currency} className="text-xl font-bold text-expense" />
+          <Money cents={sum("i_owe")} currency={profile.currency} className="text-xl font-medium text-expense" />
         </div>
       </section>
       {open.length === 0 && !adding && done.length === 0 ? (
-        <EmptyState icon="🤝" title="Nikdo nikomu nic nedluží" text="Zapiš si, komu jsi půjčil/a nebo komu dlužíš – a hlídej splátky." />
+        <EmptyState icon={Handshake} title="Nikdo nikomu nic nedluží" text="Zapiš si, komu jsi půjčil/a nebo komu dlužíš – a hlídej splátky" />
       ) : (
         open.length > 0 && <ul className="card mb-4 divide-y divide-line overflow-hidden">{open.map(row)}</ul>
       )}
       {adding ? (
         <section className="card mt-4 p-4">
-          <h2 className="mb-3 font-semibold">Nový záznam</h2>
+          <h2 className="mb-3 font-medium">Nový záznam</h2>
           <DebtForm currency={profile.currency} />
         </section>
       ) : (
@@ -77,7 +78,7 @@ export default function DebtsPage() {
       )}
       {done.length > 0 && (
         <details className="mt-6">
-          <summary className="cursor-pointer text-sm font-semibold text-muted">Vyrovnané ({done.length})</summary>
+          <summary className="cursor-pointer text-sm font-medium text-muted">Vyrovnané ({done.length})</summary>
           <ul className="card mt-2 divide-y divide-line overflow-hidden opacity-70">{done.map(row)}</ul>
         </details>
       )}

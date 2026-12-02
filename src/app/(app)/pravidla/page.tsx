@@ -18,7 +18,7 @@ export default function RulesPage() {
   const label = (c?: Category) => {
     if (!c) return "?";
     const p = c.parent_id ? cat.get(c.parent_id) : undefined;
-    return `${c.icon} ${p ? p.name + " › " : ""}${c.name}`;
+    return `${p ? p.name + " › " : ""}${c.name}`;
   };
 
   return (
@@ -28,7 +28,7 @@ export default function RulesPage() {
         Když popis transakce obsahuje zadaný text, dostane transakce automaticky kategorii. Nezáleží na velkých písmenech ani diakritice. Pravidla se použijí při ručním zadání bez kategorie i při importu z banky.
       </p>
       <section className="card mb-4 p-4">
-        <h2 className="mb-3 font-semibold">Nové pravidlo</h2>
+        <h2 className="mb-3 font-medium">Nové pravidlo</h2>
         <RuleForm categories={categories} />
       </section>
       {rules.length > 0 && (
@@ -92,7 +92,7 @@ function RuleForm({ categories }: { categories: Category[] }) {
                 .map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.parent_id ? "   " : ""}
-                    {c.icon} {c.name}
+                    {c.name}
                   </option>
                 ))}
             </optgroup>

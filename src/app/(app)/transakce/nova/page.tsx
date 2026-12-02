@@ -1,5 +1,6 @@
 "use client";
 
+import { Landmark } from "lucide-react";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/header";
@@ -41,7 +42,7 @@ function NewTransaction() {
       {!data ? (
         <Skeleton />
       ) : data.accounts.length === 0 ? (
-        <EmptyState icon="🏦" title="Nejdřív si založ účet" href="/ucty" cta="Přidat účet" />
+        <EmptyState icon={Landmark} title="Nejdřív si založ účet" href="/ucty" cta="Přidat účet" />
       ) : (
         <TransactionForm key={z ?? "new"} accounts={data.accounts} categories={data.categories} today={today} initial={data.initial} business={data.business} rules={data.rules} convert={data.conv.convert} />
       )}

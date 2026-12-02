@@ -51,9 +51,9 @@ export function SpendingCalendar({ days, leading, currency, today }: { days: Cal
       </div>
       {selected && (
         <p className="mt-2 rounded-xl bg-surface-2 p-3 text-sm" role="status">
-          {formatDate(selected.date)}: výdaje <Money cents={selected.expense} currency={currency} className="font-semibold" />{" "}
+          {formatDate(selected.date)}: výdaje <Money cents={selected.expense} currency={currency} className="font-medium" />{" "}
           {selected.expense > 0 && (
-            <Link href={`/transakce?od=${selected.date}&do=${selected.date}&typ=expense`} className="font-semibold text-brand">
+            <Link href={`/transakce?od=${selected.date}&do=${selected.date}&typ=expense`} className="font-medium text-brand">
               Zobrazit
             </Link>
           )}

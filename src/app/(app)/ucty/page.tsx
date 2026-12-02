@@ -20,21 +20,30 @@ export default function AccountsPage() {
     <>
       <PageHeader title="Účty" back="/vice" />
       <MissingRates currencies={missing} />
-      <section className="card mb-4 p-5">
-        <p className="text-sm text-muted">Celkový zůstatek{accounts.some((a) => a.currency !== profile.currency) && ` (přepočteno na ${profile.currency})`}</p>
-        <Money cents={total} currency={profile.currency} className={`text-3xl font-bold ${total < 0 ? "text-expense" : ""}`} />
+      <section
+        className="relative mb-6 aspect-[1.586] w-full max-w-sm overflow-hidden rounded-[20px] p-6 text-white shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
+        style={{ background: "linear-gradient(135deg, #24644f 0%, #1a4a3b 100%)" }}
+        aria-label="Celkový zůstatek"
+      >
+        <span className="absolute inset-0 rounded-[20px] ring-1 ring-white/10 ring-inset" aria-hidden />
+        <span className="block h-7 w-10 rounded-md" style={{ background: "linear-gradient(135deg, #d9c38a 0%, #b89a58 100%)" }} aria-hidden />
+        <p className="mt-6 text-sm text-white/70">Celkem na účtech{accounts.some((a) => a.currency !== profile.currency) && ` · přepočteno na ${profile.currency}`}</p>
+        <Money cents={total} currency={profile.currency} className="mt-1 block text-[32px] leading-tight font-medium" />
+        <p className="absolute bottom-6 left-6 text-sm text-white/70">
+          <span className="num">{active.length}</span> {active.length === 1 ? "účet" : active.length < 5 ? "účty" : "účtů"}
+        </p>
       </section>
       <ul className="card mb-4 divide-y divide-line overflow-hidden">
         {active.map((a) => (
           <li key={a.id}>
-            <AccountEditor account={a} label={ACCOUNT_TYPE_LABELS[a.type]} balance={<Money cents={a.balance} currency={a.currency} colored={a.balance < 0} className="font-semibold" />} baseCurrency={profile.currency} />
+            <AccountEditor account={a} label={ACCOUNT_TYPE_LABELS[a.type]} balance={<Money cents={a.balance} currency={a.currency} colored={a.balance < 0} className="font-medium" />} baseCurrency={profile.currency} />
           </li>
         ))}
       </ul>
       <AccountEditor baseCurrency={profile.currency} />
       {archived.length > 0 && (
         <details className="mt-6">
-          <summary className="cursor-pointer text-sm font-semibold text-muted">Archivované účty ({archived.length})</summary>
+          <summary className="cursor-pointer text-sm font-medium text-muted">Archivované účty ({archived.length})</summary>
           <ul className="card mt-2 divide-y divide-line overflow-hidden opacity-70">
             {archived.map((a) => (
               <li key={a.id}>
@@ -44,7 +53,7 @@ export default function AccountsPage() {
           </ul>
         </details>
       )}
-      <p className="mt-6 text-sm text-muted">Peníze mezi svými účty přesuneš přes ➕ → Převod. Převody se nepočítají do příjmů ani výdajů.</p>
+      <p className="mt-6 text-sm text-muted">Peníze mezi účty přesuneš tlačítkem + jako převod. Převody se nepočítají do příjmů ani výdajů.</p>
     </>
   );
 }

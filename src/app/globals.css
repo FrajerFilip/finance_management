@@ -1,13 +1,22 @@
 @import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Směr: účetní kniha a účtenky – klidné, přesné, trochu hřejivé.
+ * Neutrální rampa s nádechem papíru, jeden zelený akcent (inkoust),
+ * částky v IBM Plex Sans s číslicemi pevné šířky. Barva patří obsahu (grafy, karta účtu), ne rámu.
+ */
 @theme {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
   --color-line: var(--line);
   --color-brand: var(--brand);
   --color-brand-fg: var(--brand-fg);
@@ -16,28 +25,30 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-over: var(--over);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root {
-  --bg: #f6f5f1;
+  --bg: #f7f6f3;
   --surface: #ffffff;
-  --surface-2: #efede6;
-  --fg: #1c1b18;
-  --muted: #6b6860;
-  --line: #e2dfd5;
+  --surface-2: #f0efeb;
+  --fg: #1c1b19;
+  --muted: #64625d;
+  --faint: #8f8c85;
+  --line: rgb(28 27 25 / 0.09);
   --brand: #1f5c4a;
   --brand-fg: #ffffff;
-  --income: #17804f;
-  --expense: #b4372f;
-  /* stavy rozpočtu (vždy s textem/ikonou) */
-  --ok: #17804f;
-  --warn: #c76a00;
-  --over: #c0262d;
+  --income: #2b7350;
+  --expense: #a8463c;
+  --ok: #2b7350;
+  --warn: #a8640f;
+  --over: #b03a33;
   /* grafy – ověřená paleta (CVD), viz DECISIONS.md */
   --series-income: #257de0;
   --series-expense: #f47230;
-  --heat-0: #efede6;
+  --chart-quiet: #d9d6cf;
+  --heat-0: #efede8;
   --heat-1: #b6d5f8;
   --heat-2: #6aabf1;
   --heat-3: #257de0;
@@ -46,22 +57,24 @@
 }
 
 .dark {
-  --bg: #121311;
-  --surface: #1b1d1a;
-  --surface-2: #252824;
-  --fg: #ecebe6;
-  --muted: #9a998f;
-  --line: #2f322d;
-  --brand: #5cc19b;
-  --brand-fg: #0d1f18;
-  --income: #4fcf8e;
-  --expense: #f0776c;
-  --ok: #4fcf8e;
-  --warn: #f0a030;
-  --over: #f0605a;
+  --bg: #141413;
+  --surface: #1c1c1a;
+  --surface-2: #252523;
+  --fg: #edece8;
+  --muted: #a5a39d;
+  --faint: #78766f;
+  --line: rgb(237 236 232 / 0.08);
+  --brand: #6cc4a0;
+  --brand-fg: #0f1f19;
+  --income: #6cc49a;
+  --expense: #e58a80;
+  --ok: #6cc49a;
+  --warn: #e3a855;
+  --over: #ec7d75;
   --series-income: #338ced;
   --series-expense: #e76624;
-  --heat-0: #252824;
+  --chart-quiet: #3a3936;
+  --heat-0: #252523;
   --heat-1: #1757ac;
   --heat-2: #2370cd;
   --heat-3: #519ced;
@@ -76,8 +89,20 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Částky: číslice pevné šířky (sloupce čísel se zarovnají) */
 .num {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Podpis: tečkované vodítko mezi popiskem a částkou, jako na účtence */
+.leader {
+  flex: 1;
+  min-width: 12px;
+  align-self: baseline;
+  border-bottom: 1px dotted var(--faint);
+  opacity: 0.7;
+  transform: translateY(-4px);
 }
 
 /* Skrýt částky */
@@ -86,21 +111,35 @@ body {
   user-select: none;
 }
 
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
 @utility input {
-  @apply w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/25;
+  @apply w-full rounded-[10px] border border-line bg-surface px-3 py-2.5 text-base transition-[border-color,box-shadow] duration-150 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20;
 }
 @utility label {
-  @apply mb-1 block text-sm font-medium text-muted;
+  @apply mb-1.5 block text-sm text-muted;
 }
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold transition active:scale-[0.98] disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-[10px] px-4 py-2.5 font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-brand-fg;
+  @apply btn bg-brand text-brand-fg hover:opacity-90;
 }
 @utility btn-ghost {
-  @apply btn border border-line bg-surface;
+  @apply btn border border-line bg-surface hover:bg-surface-2;
 }
 @utility card {
   @apply rounded-2xl border border-line bg-surface;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

@@ -11,7 +11,7 @@ import { useQuery } from "@/lib/store";
 import { monthRange, todayISO } from "@/lib/domain/dates";
 import { formatMoney } from "@/lib/domain/money";
 import { monthSummary, type MonthSummary } from "@/lib/domain/summary";
-import { canvasToBlob, drawSummary, type SummaryImage } from "@/lib/summary-image";
+import { canvasToBlob, drawSummary, ensureFonts, type SummaryImage } from "@/lib/summary-image";
 import type { Category } from "@/lib/types";
 import { moneyContext } from "@/lib/money-view";
 
@@ -47,8 +47,15 @@ function Summary() {
 
   useEffect(() => {
     if (!data || !canvas.current) return;
-    drawSummary(canvas.current, toImage(data.summary, data.categories, data.profile.currency, hide, resolvedTheme === "dark"));
-    setUrl(canvas.current.toDataURL("image/png"));
+    let alive = true;
+    ensureFonts().then(() => {
+      if (!alive || !canvas.current) return;
+      drawSummary(canvas.current, toImage(data.summary, data.categories, data.profile.currency, hide, resolvedTheme === "dark"));
+      setUrl(canvas.current.toDataURL("image/png"));
+    });
+    return () => {
+      alive = false;
+    };
   }, [data, hide, resolvedTheme]);
 
   if (!data) return <Skeleton />;
@@ -81,12 +88,12 @@ function Summary() {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt={`Shrnutí: ${monthTitle(month)} v číslech`} className={`mb-4 w-full rounded-2xl border border-line ${hide ? "" : "money"}`} />
       ) : (
-        <div className="mb-4 aspect-[4/5] animate-pulse rounded-2xl bg-surface-2" />
+        <div className="mb-4 aspect-[4/5] rounded-2xl bg-surface-2" />
       )}
       <label className="mb-4 flex items-center justify-between gap-3 text-sm">
         <span>
           <span className="block font-medium">Bez částek</span>
-          <span className="block text-muted">Na obrázku budou jen procenta a počty – vhodné ke sdílení.</span>
+          <span className="block text-muted">Na obrázku budou jen procenta a počty – vhodné ke sdílení</span>
         </span>
         <input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={hide} onChange={(e) => setHide(e.target.checked)} />
       </label>
@@ -110,13 +117,13 @@ function toImage(s: MonthSummary, categories: Category[], currency: string, hide
   const pct = (v: number | null) => (v === null ? "–" : `${v.toLocaleString("cs-CZ")} %`);
   const change = s.expenseChange === null ? "–" : `${s.expenseChange > 0 ? "+" : ""}${s.expenseChange.toLocaleString("cs-CZ")} %`;
   return {
-    subtitle: "Finance · můj měsíc v číslech",
+    subtitle: "Můj měsíc v číslech",
     title: monthTitle(s.month),
     hero: hide ? { label: "Míra úspor", value: pct(s.savingsRate) } : { label: s.saved >= 0 ? "Ušetřeno" : "Přečerpáno", value: m(Math.abs(s.saved)) },
     tiles: [
       hide ? { label: "Výdaje proti minulému měsíci", value: change } : { label: "Příjmy", value: m(s.income) },
       hide ? { label: "Počet transakcí", value: String(s.transactions) } : { label: "Výdaje", value: m(s.expense), sub: s.expenseChange === null ? undefined : `${change} proti minulému měsíci` },
-      { label: "Nejvíc šlo na", value: cat ? `${cat.icon} ${cat.name}` : "–", sub: s.topCategory ? `${s.topCategory.share} % výdajů` : undefined },
+      { label: "Nejvíc šlo na", value: cat ? cat.name : "–", sub: s.topCategory ? `${s.topCategory.share} % výdajů` : undefined },
       hide ? { label: "Dny bez útraty", value: `${s.noSpendDays} z ${s.daysCounted}` } : { label: "Míra úspor", value: pct(s.savingsRate) },
       hide ? { label: "Míra úspor", value: pct(s.savingsRate) } : { label: "Dny bez útraty", value: `${s.noSpendDays} z ${s.daysCounted}` },
       hide ? { label: "Největší výdaj", value: s.biggest ? (s.biggest.note || "bez popisu").slice(0, 22) : "–" } : { label: "Největší výdaj", value: s.biggest ? m(s.biggest.amount) : "–", sub: s.biggest?.note?.slice(0, 30) },

@@ -20,7 +20,7 @@ create table if not exists public.goals (
   name text not null check (char_length(name) between 1 and 60),
   target_amount bigint not null check (target_amount > 0),
   deadline date,
-  icon text not null default '🎯',
+  icon text not null default 'target',
   color text not null default '#1f5c4a',
   archived boolean not null default false,
   created_at timestamptz not null default now()

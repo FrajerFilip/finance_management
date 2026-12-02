@@ -32,7 +32,7 @@ export function MonthSwitcher({ month, today, path, keyName = "mesic" }: { month
       <button className="rounded-full p-2 hover:bg-surface-2" onClick={() => go(shiftMonth(month, -1))} aria-label="Předchozí měsíc">
         <ChevronLeft size={20} />
       </button>
-      <span className="font-semibold">{monthTitle(month)}</span>
+      <span className="font-medium">{monthTitle(month)}</span>
       <button className="rounded-full p-2 hover:bg-surface-2 disabled:opacity-30" onClick={() => go(shiftMonth(month, 1))} disabled={isCurrent} aria-label="Další měsíc">
         <ChevronRight size={20} />
       </button>

@@ -1,5 +1,5 @@
 /**
- * Místo pro placené integrace Fáze 3 (💰 ve specifikaci). Zatím NEJSOU implementované
+ * Místo pro placené integrace Fáze 3 (ve specifikaci označené jako placené). Zatím NEJSOU implementované
  * a v UI se nezobrazují – zapnou se až přepínačem v `features.ts` a doplněním
  * implementace, která poběží na serveru (např. Supabase Edge Function), aby
  * placené klíče nikdy nebyly v prohlížeči.

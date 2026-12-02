@@ -69,7 +69,7 @@ export default function RatesPage() {
               return (
                 <li key={c} className="space-y-2 px-4 py-3">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-semibold">{c}</span>
+                    <span className="font-medium">{c}</span>
                     {r ? (
                       <span className="text-sm">
                         1 {c} = <strong>{fmt(r.rate)} Kč</strong>{" "}
@@ -78,7 +78,7 @@ export default function RatesPage() {
                         </span>
                       </span>
                     ) : (
-                      <span className="text-sm font-semibold text-warn">chybí kurz</span>
+                      <span className="text-sm font-medium text-warn">chybí kurz</span>
                     )}
                   </div>
                   <form

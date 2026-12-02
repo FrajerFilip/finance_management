@@ -1,5 +1,6 @@
 "use client";
 
+import { PiggyBank } from "lucide-react";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/header";
@@ -28,11 +29,11 @@ export default function GoalsPage() {
       {active.length > 0 && monthlyTotal > 0 && (
         <section className="card mb-4 p-4">
           <p className="text-sm text-muted">Doporučená měsíční úložka na všechny cíle s termínem</p>
-          <Money cents={monthlyTotal} currency={profile.currency} className="text-2xl font-bold" />
+          <Money cents={monthlyTotal} currency={profile.currency} className="text-2xl font-medium" />
         </section>
       )}
       {active.length === 0 && !adding ? (
-        <EmptyState icon="🐷" title="Na co šetříš?" text="Založ si cíl – dovolenou, nové kolo nebo rezervu. Aplikace spočítá, kolik odkládat každý měsíc." />
+        <EmptyState icon={PiggyBank} title="Na co šetříš" text="Založ si cíl – dovolenou, nové kolo nebo rezervu. Aplikace spočítá, kolik odkládat každý měsíc." />
       ) : (
         <div className="mb-4 space-y-3">
           {active.map((g) => (
@@ -42,7 +43,7 @@ export default function GoalsPage() {
       )}
       {adding ? (
         <section className="card mt-4 p-4">
-          <h2 className="mb-3 font-semibold">Nový cíl</h2>
+          <h2 className="mb-3 font-medium">Nový cíl</h2>
           <GoalForm />
         </section>
       ) : (
@@ -52,7 +53,7 @@ export default function GoalsPage() {
       )}
       {archived.length > 0 && (
         <details className="mt-6">
-          <summary className="cursor-pointer text-sm font-semibold text-muted">Archivované cíle ({archived.length})</summary>
+          <summary className="cursor-pointer text-sm font-medium text-muted">Archivované cíle ({archived.length})</summary>
           <div className="mt-2 space-y-3 opacity-70">
             {archived.map((g) => (
               <GoalLink key={g.id} goal={g} currency={profile.currency} today={today} />

@@ -1,8 +1,8 @@
 "use client";
 
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { formatMoney } from "@/lib/domain/money";
 import { usePrivacy } from "./providers";
+import { Money } from "./money";
 
 export interface Slice {
   id: string;
@@ -12,36 +12,31 @@ export interface Slice {
   value: number;
 }
 
+/**
+ * Podíl výdajů: jeden skládaný pruh (barvy kategorií jen tady, kde rozlišují části)
+ * a pod ním seřazený seznam s tečkovaným vodítkem k částce.
+ */
 export function CategoryChart({ data, currency }: { data: Slice[]; currency: string }) {
   const { hidden } = usePrivacy();
   const total = data.reduce((s, d) => s + d.value, 0);
+  const top = data.slice(0, 5);
+  const rest = data.slice(5).reduce((s, d) => s + d.value, 0);
+  const rows = rest ? [...top, { id: "rest", name: "Ostatní kategorie", icon: "package", color: "var(--chart-quiet)", value: rest }] : top;
   return (
-    <div className="flex items-center gap-4">
-      <div className="h-36 w-36 shrink-0">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="100%" paddingAngle={2} stroke="none" isAnimationActive={false}>
-              {data.map((d) => (
-                <Cell key={d.id} fill={d.color} />
-              ))}
-            </Pie>
-            {!hidden && (
-              <Tooltip
-                formatter={(v) => formatMoney(Number(v), currency)}
-                contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, color: "var(--fg)" }}
-              />
-            )}
-          </PieChart>
-        </ResponsiveContainer>
+    <div>
+      <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Podíl kategorií na výdajích">
+        {rows.map((d) => (
+          <span key={d.id} className="h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(d.value / total) * 100}%`, background: d.color, minWidth: 3 }} title={hidden ? d.name : `${d.name}: ${formatMoney(d.value, currency)}`} />
+        ))}
       </div>
-      <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
-        {data.slice(0, 6).map((d) => (
-          <li key={d.id} className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: d.color }} />
-            <span className="flex-1 truncate">
-              {d.icon} {d.name}
-            </span>
-            <span className="num text-muted">{Math.round((d.value / total) * 100)} %</span>
+      <ul className="mt-4 space-y-2.5 text-sm">
+        {rows.map((d) => (
+          <li key={d.id} className="flex items-baseline gap-2">
+            <span className="h-2 w-2 shrink-0 translate-y-[-1px] rounded-full" style={{ background: d.color }} aria-hidden />
+            <span className="truncate">{d.name}</span>
+            <span className="leader" aria-hidden />
+            <span className="num w-10 shrink-0 text-right text-faint">{Math.round((d.value / total) * 100)} %</span>
+            <Money cents={d.value} currency={currency} className="w-28 shrink-0 text-right" />
           </li>
         ))}
       </ul>

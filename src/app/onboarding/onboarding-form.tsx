@@ -8,7 +8,7 @@ export function OnboardingForm() {
   return (
     <form action={action} className="space-y-6">
       <section className="card space-y-3 p-4">
-        <h2 className="font-semibold">1. Měna</h2>
+        <h2 className="font-medium">1. Měna</h2>
         <select className="input" name="currency" defaultValue="CZK" aria-label="Měna">
           {CURRENCIES.map((c) => (
             <option key={c}>{c}</option>
@@ -17,7 +17,7 @@ export function OnboardingForm() {
       </section>
 
       <section className="card space-y-3 p-4">
-        <h2 className="font-semibold">2. První účet</h2>
+        <h2 className="font-medium">2. První účet</h2>
         <div>
           <label className="label" htmlFor="account_name">
             Název
@@ -43,7 +43,7 @@ export function OnboardingForm() {
       </section>
 
       <section className="card space-y-3 p-4">
-        <h2 className="font-semibold">
+        <h2 className="font-medium">
           3. Měsíční plán <span className="font-normal text-muted">(volitelné)</span>
         </h2>
         <div className="grid grid-cols-2 gap-3">

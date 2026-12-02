@@ -1,5 +1,6 @@
 "use client";
 
+import { ReceiptText, SearchX } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -94,7 +95,7 @@ function Transactions() {
       <form className="mb-4 space-y-2" onSubmit={applyFilters} key={params.toString()}>
         <input className="input" type="search" name="q" defaultValue={q} placeholder="Hledat v poznámkách…" aria-label="Hledat v poznámkách" />
         <details className="card" open={filtersActive && !q ? true : undefined}>
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium">
             <SlidersHorizontal size={16} /> Filtry {filtersActive && <span className="rounded-full bg-brand px-2 text-xs text-brand-fg">aktivní</span>}
           </summary>
           <div className="grid grid-cols-2 gap-3 border-t border-line p-4">
@@ -133,16 +134,16 @@ function Transactions() {
               <select className="input" name="kategorie" defaultValue={sp.kategorie ?? ""}>
                 <option value="">Všechny</option>
                 {mainCats.map((c) => (
-                  <optgroup key={c.id} label={`${c.icon} ${c.name}${c.type === "income" ? " (příjem)" : ""}`}>
+                  <optgroup key={c.id} label={`${c.name}${c.type === "income" ? " (příjem)" : ""}`}>
                     <option value={c.id}>
-                      {c.icon} {c.name}
+                      {c.name}
                       {c.type === "income" ? " (příjem)" : ""} – vše
                     </option>
                     {categories
                       .filter((s) => s.parent_id === c.id)
                       .map((s) => (
                         <option key={s.id} value={s.id}>
-                          {s.icon} {s.name}
+                          {s.name}
                         </option>
                       ))}
                   </optgroup>
@@ -186,19 +187,19 @@ function Transactions() {
       {txs.length > 0 && (
         <div className="mb-4 flex justify-between px-1 text-sm">
           <span>
-            Příjmy <Money cents={totals.income} currency={profile.currency} className="font-semibold text-income" />
+            Příjmy <Money cents={totals.income} currency={profile.currency} className="font-medium text-income" />
           </span>
           <span>
-            Výdaje <Money cents={totals.expense} currency={profile.currency} className="font-semibold text-expense" />
+            Výdaje <Money cents={totals.expense} currency={profile.currency} className="font-medium text-expense" />
           </span>
         </div>
       )}
 
       {txs.length === 0 && !sp.smazat ? (
         filtersActive ? (
-          <EmptyState icon="🔍" title="Nic jsme nenašli" text="Zkus upravit filtry nebo období." href="/transakce" cta="Zrušit filtry" />
+          <EmptyState icon={SearchX} title="Nic jsme nenašli" text="Zkus upravit filtry nebo období" href="/transakce" cta="Zrušit filtry" />
         ) : (
-          <EmptyState icon="🧾" title="Tento měsíc zatím žádné transakce" text="Přidej svůj první výdaj – zabere to pár vteřin." href="/transakce/nova" cta="Přidat výdaj" />
+          <EmptyState icon={ReceiptText} title="Tento měsíc zatím žádné transakce" text="Přidej první výdaj – zabere to pár vteřin" href="/transakce/nova" cta="Přidat výdaj" />
         )
       ) : (
         <TxList groups={groups} currency={profile.currency} initialDelete={sp.smazat} />
