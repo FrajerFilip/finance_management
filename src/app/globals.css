@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-fg: var(--brand-fg);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-over: var(--over);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #efede6;
+  --fg: #1c1b18;
+  --muted: #6b6860;
+  --line: #e2dfd5;
+  --brand: #1f5c4a;
+  --brand-fg: #ffffff;
+  --income: #17804f;
+  --expense: #b4372f;
+  /* stavy rozpočtu (vždy s textem/ikonou) */
+  --ok: #17804f;
+  --warn: #c76a00;
+  --over: #c0262d;
+  /* grafy – ověřená paleta (CVD), viz DECISIONS.md */
+  --series-income: #257de0;
+  --series-expense: #f47230;
+  --heat-0: #efede6;
+  --heat-1: #b6d5f8;
+  --heat-2: #6aabf1;
+  --heat-3: #257de0;
+  --heat-4: #1757ac;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #121311;
+  --surface: #1b1d1a;
+  --surface-2: #252824;
+  --fg: #ecebe6;
+  --muted: #9a998f;
+  --line: #2f322d;
+  --brand: #5cc19b;
+  --brand-fg: #0d1f18;
+  --income: #4fcf8e;
+  --expense: #f0776c;
+  --ok: #4fcf8e;
+  --warn: #f0a030;
+  --over: #f0605a;
+  --series-income: #338ced;
+  --series-expense: #e76624;
+  --heat-0: #252824;
+  --heat-1: #1757ac;
+  --heat-2: #2370cd;
+  --heat-3: #519ced;
+  --heat-4: #9dc8f7;
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skrýt částky */
+.privacy .money {
+  filter: blur(7px);
+  user-select: none;
+}
+
+@utility input {
+  @apply w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/25;
+}
+@utility label {
+  @apply mb-1 block text-sm font-medium text-muted;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold transition active:scale-[0.98] disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-brand text-brand-fg;
+}
+@utility btn-ghost {
+  @apply btn border border-line bg-surface;
+}
+@utility card {
+  @apply rounded-2xl border border-line bg-surface;
+}
