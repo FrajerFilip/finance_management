@@ -3,12 +3,16 @@ import { ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/header";
 
 const links = [
+  { href: "/cile", icon: "🐷", label: "Spořicí cíle", text: "Na co šetříš a kolik odkládat" },
+  { href: "/analyzy", icon: "📊", label: "Analýzy", text: "Trendy, průměry, kalendář útrat" },
+  { href: "/predplatne", icon: "📺", label: "Předplatné", text: "Pravidelné výdaje měsíčně i ročně" },
   { href: "/ucty", icon: "🏦", label: "Účty", text: "Zůstatky, nové účty, archiv" },
   { href: "/kategorie", icon: "🏷️", label: "Kategorie", text: "Vlastní kategorie a podkategorie" },
   { href: "/opakovane", icon: "🔁", label: "Opakované platby", text: "Nájem, výplata, předplatné" },
+  { href: "/pravidla", icon: "🪄", label: "Pravidla kategorizace", text: "Automatické zařazení podle popisu" },
   { href: "/import", icon: "📥", label: "Import z banky", text: "Nahrát výpis v CSV" },
   { href: "/nastaveni#zaloha", icon: "💾", label: "Záloha a export", text: "Stáhnout zálohu, export do CSV" },
-  { href: "/nastaveni", icon: "⚙️", label: "Nastavení", text: "Měna, vzhled, soukromí, účet" },
+  { href: "/nastaveni", icon: "⚙️", label: "Nastavení", text: "Měna, vzhled, zámek, soukromí, účet" },
 ];
 
 export default function MorePage() {

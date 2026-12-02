@@ -3,6 +3,7 @@
 import { PageHeader } from "@/components/header";
 import { Skeleton } from "@/components/app-shell";
 import { BackupPanel } from "@/components/backup";
+import { LockSettings } from "./lock-settings";
 import { useQuery } from "@/lib/store";
 import { CLOUD_ENABLED } from "@/lib/supabase/client";
 import { AccountSection, CloudMigration, DeleteAccount, PrivacySwitch, ProfileForm, ThemeSwitch } from "./settings-client";
@@ -22,6 +23,10 @@ export default function SettingsPage() {
           <h2 className="font-semibold">Vzhled a soukromí</h2>
           <ThemeSwitch />
           <PrivacySwitch />
+        </section>
+        <section className="card p-4">
+          <h2 className="mb-3 font-semibold">Zámek aplikace</h2>
+          <LockSettings />
         </section>
         <section className="card p-4" id="zaloha">
           <h2 className="mb-3 font-semibold">Záloha a export</h2>

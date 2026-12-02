@@ -13,6 +13,9 @@ import { useQuery } from "@/lib/store";
 import { monthName, monthRange, parseISO, todayISO } from "@/lib/domain/dates";
 import { expensesByCategory, percentChange, periodTotals } from "@/lib/domain/balances";
 import { makeTxViewer } from "@/lib/lookup";
+import { budgetOverview } from "@/lib/budget-view";
+import { safeDailySpend } from "@/lib/domain/budgets";
+import { LevelIcon } from "@/components/progress";
 
 export default function DashboardPage() {
   const today = todayISO();
@@ -20,19 +23,22 @@ export default function DashboardPage() {
   const prev = monthRange(today, -1);
   const { data } = useQuery(
     async (r) => {
-      const [profile, accounts, categories, txs, recent] = await Promise.all([
+      const [profile, accounts, categories, txs, recent, budgets] = await Promise.all([
         r.getProfile(),
         r.listAccounts(),
         r.listCategories(),
         r.queryTransactions({ from: prev.start, to: cur.end }),
         r.queryTransactions({ limit: 8 }),
+        r.listBudgets(),
       ]);
-      return { profile, accounts, categories, txs, recent };
+      return { profile, accounts, categories, txs, recent, budgets };
     },
     [today],
   );
   if (!data) return <Skeleton />;
-  const { profile, accounts, categories, txs, recent } = data;
+  const { profile, accounts, categories, txs, recent, budgets } = data;
+  const ov = budgetOverview(profile, budgets, categories, txs, cur.start, cur.end);
+  const alerts = ov.rows.filter((r) => r.alert);
   const currency = profile.currency;
 
   const now = periodTotals(txs, cur.start, cur.end);
@@ -50,13 +56,27 @@ export default function DashboardPage() {
     .sort((a, b) => b.value - a.value);
 
   const view = makeTxViewer(categories, accounts);
-  const budgetLeft = profile.monthly_budget != null ? profile.monthly_budget - now.expense : null;
   const m = monthName(parseISO(today).m);
 
   return (
     <>
       <PageHeader title={m[0].toUpperCase() + m.slice(1)} />
       <BackupReminder hasData={recent.length > 0} />
+      {alerts.length > 0 && (
+        <Link href="/rozpocty" className="mb-4 block space-y-1 rounded-2xl border border-warn/40 bg-warn/10 p-3 text-sm" aria-label="Upozornění na rozpočty">
+          {alerts.map((a) => (
+            <span key={a.budget.id} className="flex items-center gap-2">
+              <LevelIcon level={a.status.level} size={16} />
+              <span>
+                <strong>
+                  {a.category.icon} {a.category.name}
+                </strong>{" "}
+                {a.alert === 100 ? (a.status.spent > a.status.limit ? `– limit překročen (${a.status.pct} %)` : "– limit vyčerpán") : `– vyčerpáno ${a.status.pct} % limitu`}
+              </span>
+            </span>
+          ))}
+        </Link>
+      )}
 
       <section className="card mb-4 p-5">
         <p className="text-sm text-muted">Zbývá tento měsíc</p>
@@ -84,10 +104,18 @@ export default function DashboardPage() {
             než ke stejnému dni minulého měsíce.
           </p>
         )}
-        {budgetLeft !== null && (
-          <p className="mt-1 text-sm text-muted">
-            Z měsíčního rozpočtu zbývá <Money cents={budgetLeft} currency={currency} className={`font-semibold ${budgetLeft < 0 ? "text-expense" : "text-fg"}`} />.
-          </p>
+        {ov.overall && (
+          <Link href="/rozpocty" className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-2 p-3 text-sm">
+            <span>
+              <span className="block text-muted">Dnes můžeš bezpečně utratit</span>
+              <Money cents={safeDailySpend(ov.overall.remaining, today, cur.end)} currency={currency} className="text-lg font-semibold" />
+            </span>
+            <span className="text-right text-muted">
+              z rozpočtu {ov.overall.remaining >= 0 ? "zbývá" : "přečerpáno"}
+              <br />
+              <Money cents={Math.abs(ov.overall.remaining)} currency={currency} className={`font-semibold ${ov.overall.remaining < 0 ? "text-over" : "text-fg"}`} />
+            </span>
+          </Link>
         )}
       </section>
 

@@ -77,3 +77,44 @@ export const TX_TYPE_LABELS: Record<TransactionType, string> = {
   income: "Příjem",
   transfer: "Převod",
 };
+
+// ---------- Fáze 2 ----------
+
+/** Měsíční limit pro hlavní výdajovou kategorii (platí pro každý měsíc). */
+export interface Budget {
+  id: string;
+  category_id: string;
+  limit_amount: number;
+}
+
+export interface Goal {
+  id: string;
+  name: string;
+  target_amount: number;
+  deadline: string | null;
+  icon: string;
+  color: string;
+  archived: boolean;
+  created_at: string;
+}
+
+export interface GoalWithSaved extends Goal {
+  saved: number;
+}
+
+/** Vklad na cíl (kladný) nebo výběr (záporný). */
+export interface GoalDeposit {
+  id: string;
+  goal_id: string;
+  amount: number;
+  date: string;
+  note: string;
+  created_at: string;
+}
+
+export interface CategoryRule {
+  id: string;
+  match_text: string;
+  category_id: string;
+  created_at: string;
+}

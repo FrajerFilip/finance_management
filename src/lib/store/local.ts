@@ -1,7 +1,8 @@
 import { accountBalance } from "../domain/balances";
 import { importHashes } from "../domain/csv";
 import { dueOccurrences, nextOccurrence } from "../domain/recurring";
-import type { Account, Category, Profile, Recurring, Transaction } from "../types";
+import type { Account, Budget, Category, CategoryRule, Goal, GoalDeposit, Profile, Recurring, Transaction } from "../types";
+import { matchRule } from "../domain/rules";
 import { defaultCategories } from "./defaults";
 import { BACKUP_VERSION, compareTx, matchesFilter, uuid, type Backup, type Repo, type TxFilter } from "./repo";
 
@@ -16,6 +17,15 @@ export interface LocalState {
   categories: Category[];
   transactions: LocalTransaction[];
   recurring: Recurring[];
+  budgets: Budget[];
+  goals: Goal[];
+  goal_deposits: GoalDeposit[];
+  rules: CategoryRule[];
+}
+
+/** Doplní kolekce, které ve starších uložených datech chybí (data z Fáze 1). */
+function upgrade(s: Partial<LocalState>): LocalState {
+  return { ...emptyState(), ...s, budgets: s.budgets ?? [], goals: s.goals ?? [], goal_deposits: s.goal_deposits ?? [], rules: s.rules ?? [] } as LocalState;
 }
 
 /** Kam se stav ukládá – v prohlížeči IndexedDB, v testech paměť. */
@@ -32,6 +42,10 @@ export function emptyState(): LocalState {
     categories: defaultCategories(),
     transactions: [],
     recurring: [],
+    budgets: [],
+    goals: [],
+    goal_deposits: [],
+    rules: [],
   };
 }
 
@@ -57,7 +71,7 @@ export class LocalRepo implements Repo {
 
   private async read(): Promise<LocalState> {
     if (this.state) return this.state;
-    this.loading ??= this.persistence.load().then((s) => (this.state = s ?? emptyState()));
+    this.loading ??= this.persistence.load().then((s) => (this.state = s ? upgrade(s) : emptyState()));
     return this.loading;
   }
 
@@ -247,7 +261,8 @@ export class LocalRepo implements Repo {
       let inserted = 0;
       rows.forEach((r, i) => {
         if (seen.has(hashes[i])) return;
-        s.transactions.push({ id: uuid(), ...r, account_id: accountId, transfer_account_id: null, category_id: null, recurring_id: null, created_at: now(), import_hash: hashes[i] });
+        const { category_id, ...row } = r;
+        s.transactions.push({ id: uuid(), ...row, account_id: accountId, transfer_account_id: null, category_id: category_id ?? null, recurring_id: null, created_at: now(), import_hash: hashes[i] });
         inserted++;
       });
       return { inserted, skipped: rows.length - inserted };
@@ -257,7 +272,20 @@ export class LocalRepo implements Repo {
   async exportBackup(): Promise<Backup> {
     const s = await this.read();
     const { id: _id, ...profile } = s.profile;
-    return { app: "finance", version: BACKUP_VERSION, exported_at: now(), profile, accounts: s.accounts, categories: s.categories, transactions: s.transactions, recurring: s.recurring };
+    return {
+      app: "finance",
+      version: BACKUP_VERSION,
+      exported_at: now(),
+      profile,
+      accounts: s.accounts,
+      categories: s.categories,
+      transactions: s.transactions,
+      recurring: s.recurring,
+      budgets: s.budgets,
+      goals: s.goals,
+      goal_deposits: s.goal_deposits,
+      rules: s.rules,
+    };
   }
 
   restoreBackup(b: Backup) {
@@ -267,6 +295,113 @@ export class LocalRepo implements Repo {
       s.categories = b.categories;
       s.transactions = b.transactions.map((t) => ({ ...t, amount: Number(t.amount) }));
       s.recurring = b.recurring;
+      s.budgets = b.budgets ?? [];
+      s.goals = b.goals ?? [];
+      s.goal_deposits = (b.goal_deposits ?? []).map((d) => ({ ...d, amount: Number(d.amount) }));
+      s.rules = b.rules ?? [];
+    });
+  }
+
+  // ---------- Rozpočty ----------
+  async listBudgets() {
+    return [...(await this.read()).budgets];
+  }
+
+  setBudget(categoryId: string, limit: number | null) {
+    return this.write((s) => {
+      const cat = s.categories.find((c) => c.id === categoryId);
+      if (!cat || cat.parent_id || cat.type !== "expense") throw new Error("Rozpočet jde nastavit jen hlavní výdajové kategorii.");
+      const existing = s.budgets.find((b) => b.category_id === categoryId);
+      if (limit === null || limit <= 0) s.budgets = s.budgets.filter((b) => b.category_id !== categoryId);
+      else if (existing) existing.limit_amount = limit;
+      else s.budgets.push({ id: uuid(), category_id: categoryId, limit_amount: limit });
+    });
+  }
+
+  // ---------- Cíle ----------
+  async listGoals() {
+    const s = await this.read();
+    return s.goals
+      .map((g) => ({ ...g, saved: s.goal_deposits.filter((d) => d.goal_id === g.id).reduce((sum, d) => sum + d.amount, 0) }))
+      .sort((a, b) => Number(a.archived) - Number(b.archived) || a.created_at.localeCompare(b.created_at));
+  }
+
+  saveGoal(id: string | null, data: Parameters<Repo["saveGoal"]>[1]) {
+    return this.write((s) => {
+      if (id) {
+        const g = s.goals.find((x) => x.id === id);
+        if (!g) throw new Error("Cíl nenalezen");
+        Object.assign(g, data);
+        return id;
+      }
+      const goal: Goal = { id: uuid(), ...data, archived: false, created_at: now() };
+      s.goals.push(goal);
+      return goal.id;
+    });
+  }
+
+  deleteGoal(id: string) {
+    return this.write((s) => {
+      s.goals = s.goals.filter((g) => g.id !== id);
+      s.goal_deposits = s.goal_deposits.filter((d) => d.goal_id !== id);
+    });
+  }
+
+  async listGoalDeposits(goalId: string) {
+    return (await this.read()).goal_deposits.filter((d) => d.goal_id === goalId).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+  }
+
+  addGoalDeposit(goalId: string, amount: number, date: string, note: string) {
+    return this.write((s) => {
+      if (!s.goals.some((g) => g.id === goalId)) throw new Error("Cíl nenalezen");
+      if (!Number.isInteger(amount) || amount === 0) throw new Error("Neplatná částka");
+      s.goal_deposits.push({ id: uuid(), goal_id: goalId, amount, date, note, created_at: now() });
+    });
+  }
+
+  deleteGoalDeposit(id: string) {
+    return this.write((s) => void (s.goal_deposits = s.goal_deposits.filter((d) => d.id !== id)));
+  }
+
+  // ---------- Pravidla ----------
+  async listRules() {
+    return [...(await this.read()).rules].sort((a, b) => a.match_text.localeCompare(b.match_text, "cs"));
+  }
+
+  saveRule(id: string | null, data: Parameters<Repo["saveRule"]>[1]) {
+    return this.write((s) => {
+      if (!s.categories.some((c) => c.id === data.category_id)) throw new Error("Kategorie nenalezena");
+      if (id) {
+        const r = s.rules.find((x) => x.id === id);
+        if (!r) throw new Error("Pravidlo nenalezeno");
+        Object.assign(r, data);
+      } else {
+        // Stejný text = úprava existujícího pravidla, ne duplicita.
+        const same = s.rules.find((r) => r.match_text.trim().toLowerCase() === data.match_text.trim().toLowerCase());
+        if (same) same.category_id = data.category_id;
+        else s.rules.push({ id: uuid(), ...data, created_at: now() });
+      }
+    });
+  }
+
+  deleteRule(id: string) {
+    return this.write((s) => void (s.rules = s.rules.filter((r) => r.id !== id)));
+  }
+
+  applyRules() {
+    return this.write((s) => {
+      const typeOf = new Map(s.categories.map((c) => [c.id, c.type]));
+      let n = 0;
+      for (const t of s.transactions) {
+        if (t.category_id || t.type === "transfer" || !t.note) continue;
+        // jen pravidla, jejichž kategorie odpovídá typu transakce (výdaj/příjem)
+        const rule = matchRule(t.note, s.rules.filter((r) => typeOf.get(r.category_id) === t.type));
+        if (rule) {
+          t.category_id = rule.category_id;
+          n++;
+        }
+      }
+      return n;
     });
   }
 

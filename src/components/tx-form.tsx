@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { saveTransaction, useFormAction } from "@/lib/actions";
 import { FieldError, FormError } from "./fields";
+import { RulePrompt } from "./rule-prompt";
 import { centsToInput } from "@/lib/domain/money";
 import { FREQUENCY_LABELS } from "@/lib/domain/recurring";
 import type { Account, Category, Transaction, TransactionType } from "@/lib/types";
@@ -41,9 +42,14 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
     if (selected && selected.type !== t) setCategoryId(null);
   };
 
+  if (state?.suggestRule && state.redirect) {
+    return <RulePrompt suggestion={state.suggestRule} category={categories.find((c) => c.id === state.suggestRule!.category_id)} redirect={state.redirect} />;
+  }
+
   return (
     <form action={action} className="space-y-5">
       {editId && <input type="hidden" name="id" value={editId} />}
+      {editId && <input type="hidden" name="orig_category" value={initial?.category_id ?? ""} />}
       <input type="hidden" name="back" value={back} />
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="category_id" value={type === "transfer" ? "" : (categoryId ?? "")} />

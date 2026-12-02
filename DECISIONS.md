@@ -37,10 +37,27 @@ Nejasnosti ze specifikace a zvolená výchozí řešení.
 - **Datum „dnes“** se počítá v časové zóně Europe/Prague (server na Vercelu běží v UTC).
 - **Spodní navigace „Rozpočty“** vede ve Fázi 1 na zástupnou stránku; obsah přijde ve Fázi 2.
 
+## Fáze 2
+- **Rozpočet kategorie je stálý měsíční limit** (platí pro každý měsíc), ne záznam pro konkrétní měsíc – nastavuje se jednou, ne každý měsíc znovu. Limit jde dát jen hlavní výdajové kategorii; podkategorie se do ní započítávají.
+- **Celkový rozpočet** = měsíční rozpočet z profilu (onboarding/Nastavení); když není nastavený, použije se součet limitů kategorií. Čerpání = všechny výdaje měsíce.
+- **Barvy čerpání:** zelená < 80 %, oranžová 80–100 % (včetně přesně 100 %), červená > 100 %. Vždy s ikonou a procenty, nikdy jen barvou.
+- **Upozornění při 80 % a 100 %** se zobrazují v aplikaci (na přehledu a v Rozpočtech) a zmizí, jakmile podmínka neplatí. Systémové notifikace nejsou – bez serveru by se neposílaly spolehlivě.
+- **Bezpečná denní útrata** = zbývající celkový rozpočet ÷ zbývající dny včetně dneška, zaokrouhleno dolů na haléře; při přečerpání 0. Jen pro aktuální měsíc.
+- **Spořicí cíle** jsou evidence: vklady (a výběry jako záporný vklad) nepřesouvají peníze mezi účty ani se nepočítají do výdajů. Skutečný přesun peněz se zapisuje jako převod.
+- **Doporučená měsíční úložka** = zbývající částka ÷ počet měsíců do termínu, počítá se aktuální i měsíc termínu; zaokrouhleno nahoru. Bez termínu se nepočítá, po termínu = celý zbytek.
+- **Předplatné** = aktivní opakované výdaje. Měsíční součet přepočítává týdenní (×52/12), denní (×365/12) a roční (÷12) platby; roční součet = 12 × měsíční.
+- **Analýzy:** trend za 12 měsíců včetně aktuálního; průměr po kategoriích za posledních 12 **ukončených** měsíců, ale dělí se jen měsíci od první transakce (nový uživatel nemá průměr rozředěný prázdnými měsíci); míra úspor = (příjmy − výdaje) ÷ příjmy; kalendář s 5 stupni intenzity podle nejdražšího dne měsíce.
+- **Barvy grafů** jsou z ověřené palety pro barvoslepé (příjmy modrá, výdaje oranžová, kalendář jednobarevná modrá škála). Zelená/červená by pro deuteranopy splývala. Graf má i tabulkový pohled.
+- **Pravidla kategorizace:** popis *obsahuje* text pravidla, bez ohledu na velikost písmen a diakritiku; při více shodách vyhrává nejdelší text. Pravidlo se použije jen na transakci stejného typu jako jeho kategorie (výdaj/příjem). Stejný text pravidla = úprava existujícího, ne duplicita.
+- **Kdy se pravidla použijí:** nová transakce bez kategorie, import CSV, a tlačítko „Použít na nezařazené“. Ručně zvolenou kategorii pravidla nikdy nepřepíší.
+- **Návrh pravidla** se nabídne po uložení úpravy, která změnila kategorii transakce s popisem (pokud už stejné pravidlo neplatí). Navržený text = první „slovo obchodníka“ z popisu (např. „ALBERT HM 1234“ → „ALBERT“), uživatel ho může upravit.
+- **Zámek aplikace** (přesunuto z Fáze 1): PIN 4–8 číslic, uložený jen jako PBKDF2-SHA256 otisk se solí (150 000 iterací); po 5 špatných pokusech 30 s čekání. Zamyká se při novém spuštění a po nastavené době na pozadí. Biometrie přes WebAuthn (platformní ověřovač) – bez serveru jde o místní bránu, ne kryptografickou ochranu dat. Zámek je per zařízení.
+- **Zapomenutý PIN:** v cloudu odhlášení (data zůstanou na serveru); lokálně jen smazáním dat v zařízení (jinak by zámek šel obejít) – obnova ze zálohy.
+
 ## Bezpečnost
 - **RLS** na všech tabulkách; politiky navíc ověřují, že účet/kategorie v transakci patří stejnému uživateli.
 - **Skrýt částky**: rozmazání přes CSS, volba se pamatuje v `localStorage` daného zařízení.
-- **Zámek PINem/biometrií** zatím není (přesunuto do Fáze 2) – na mobilu zatím chrání zámek telefonu a session Supabase.
+- **Zámek PINem/biometrií** – viz Fáze 2. Data v IndexedDB zámek nešifruje; chrání proti nahlédnutí v odemčeném telefonu, ne proti útočníkovi s přístupem k souborům prohlížeče.
 - **Smazání účtu (GDPR)**: RPC `delete_my_account` smaže uživatele v `auth.users`, data kaskádově zmizí.
 - **Service worker** cachuje stránky (jsou to jen „kostry“ bez dat) a statické soubory, takže aplikace funguje i offline. Odpovědi Supabase API se necachují.
 - **Placené klíče (Fáze 3)** nikdy nepůjdou do prohlížeče – takové funkce budou potřebovat serverovou funkci (např. Supabase Edge Function).

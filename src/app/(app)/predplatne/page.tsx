@@ -1,0 +1,75 @@
+"use client";
+
+import Link from "next/link";
+import { PageHeader } from "@/components/header";
+import { Skeleton } from "@/components/app-shell";
+import { EmptyState } from "@/components/empty-state";
+import { Money } from "@/components/money";
+import { useQuery } from "@/lib/store";
+import { formatDate } from "@/lib/domain/dates";
+import { FREQUENCY_LABELS, monthlyEquivalent } from "@/lib/domain/recurring";
+
+export default function SubscriptionsPage() {
+  const { data } = useQuery(async (r) => {
+    const [profile, categories, recurring] = await Promise.all([r.getProfile(), r.listCategories(), r.listRecurring()]);
+    return { profile, categories, recurring };
+  }, []);
+  if (!data) return <Skeleton />;
+  const { profile, categories, recurring } = data;
+  const cur = profile.currency;
+  const cat = new Map(categories.map((c) => [c.id, c]));
+  const items = recurring
+    .filter((r) => r.type === "expense")
+    .map((r) => ({ r, monthly: monthlyEquivalent(r.amount, r), c: r.category_id ? cat.get(r.category_id) : undefined }))
+    .sort((a, b) => Number(b.r.active) - Number(a.r.active) || b.monthly - a.monthly);
+  const active = items.filter((i) => i.r.active);
+  const monthly = active.reduce((s, i) => s + i.monthly, 0);
+
+  return (
+    <>
+      <PageHeader title="Předplatné a pravidelné platby" back="/vice" />
+      {items.length === 0 ? (
+        <EmptyState icon="📺" title="Žádné pravidelné výdaje" text="Přidej výdaj s volbou „Opakovat“ – třeba nájem, Netflix nebo telefon." href="/transakce/nova" cta="Přidat platbu" />
+      ) : (
+        <>
+          <section className="card mb-4 grid grid-cols-2 gap-3 p-4">
+            <div>
+              <p className="text-sm text-muted">Měsíčně</p>
+              <Money cents={monthly} currency={cur} className="text-2xl font-bold" />
+            </div>
+            <div>
+              <p className="text-sm text-muted">Ročně</p>
+              <Money cents={monthly * 12} currency={cur} className="text-2xl font-bold" />
+            </div>
+            <p className="col-span-2 text-xs text-muted">
+              {active.length} aktivních plateb. Týdenní a denní platby jsou přepočtené na průměrný měsíc, roční na 1/12.
+            </p>
+          </section>
+          <ul className="card divide-y divide-line overflow-hidden">
+            {items.map(({ r, monthly: m, c }) => (
+              <li key={r.id} className={`flex items-center gap-3 px-4 py-3 ${r.active ? "" : "opacity-50"}`}>
+                <span className="text-xl" aria-hidden>
+                  {c?.icon ?? "❔"}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{r.note || c?.name || "Platba"}</span>
+                  <span className="block truncate text-sm text-muted">
+                    <Money cents={r.amount} currency={cur} /> {FREQUENCY_LABELS[r.frequency].toLowerCase()}
+                    {r.active ? ` · další ${formatDate(r.next_date)}` : " · pozastaveno"}
+                  </span>
+                </span>
+                <span className="text-right">
+                  <Money cents={m} currency={cur} className="block font-semibold" />
+                  <span className="text-xs text-muted">/ měsíc</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Link href="/opakovane" className="btn-ghost mt-4 w-full">
+            Spravovat opakované platby
+          </Link>
+        </>
+      )}
+    </>
+  );
+}

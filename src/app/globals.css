@@ -13,6 +13,9 @@
   --color-brand-fg: var(--brand-fg);
   --color-income: var(--income);
   --color-expense: var(--expense);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-over: var(--over);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -27,6 +30,18 @@
   --brand-fg: #ffffff;
   --income: #17804f;
   --expense: #b4372f;
+  /* stavy rozpočtu (vždy s textem/ikonou) */
+  --ok: #17804f;
+  --warn: #c76a00;
+  --over: #c0262d;
+  /* grafy – ověřená paleta (CVD), viz DECISIONS.md */
+  --series-income: #257de0;
+  --series-expense: #f47230;
+  --heat-0: #efede6;
+  --heat-1: #b6d5f8;
+  --heat-2: #6aabf1;
+  --heat-3: #257de0;
+  --heat-4: #1757ac;
   color-scheme: light;
 }
 
@@ -41,6 +56,16 @@
   --brand-fg: #0d1f18;
   --income: #4fcf8e;
   --expense: #f0776c;
+  --ok: #4fcf8e;
+  --warn: #f0a030;
+  --over: #f0605a;
+  --series-income: #338ced;
+  --series-expense: #e76624;
+  --heat-0: #252824;
+  --heat-1: #1757ac;
+  --heat-2: #2370cd;
+  --heat-3: #519ced;
+  --heat-4: #9dc8f7;
   color-scheme: dark;
 }
 

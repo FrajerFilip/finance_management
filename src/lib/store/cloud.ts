@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { importHashes } from "../domain/csv";
 import { dueOccurrences, nextOccurrence } from "../domain/recurring";
-import type { Account, Category, Profile, Recurring, Transaction } from "../types";
+import type { Account, Budget, Category, CategoryRule, Goal, GoalDeposit, Profile, Recurring, Transaction } from "../types";
+import { matchRule } from "../domain/rules";
 import { BACKUP_VERSION, type Backup, type Repo, type TxFilter } from "./repo";
 
 const num = <T extends { amount: number }>(x: T): T => ({ ...x, amount: Number(x.amount) });
@@ -214,12 +215,16 @@ export class CloudRepo implements Repo {
   }
 
   async exportBackup(): Promise<Backup> {
-    const [profile, accounts, categories, transactions, recurring] = await Promise.all([
+    const [profile, accounts, categories, transactions, recurring, budgets, goals, deposits, rules] = await Promise.all([
       this.getProfile(),
       this.listAccounts({ includeArchived: true }),
       this.listCategories(),
       this.queryTransactions({ limit: 1_000_000 }),
       this.listRecurring(),
+      this.listBudgets(),
+      this.listGoals(),
+      this.sb.from("goal_deposits").select("*"),
+      this.listRules(),
     ]);
     const { id: _id, ...p } = profile;
     return {
@@ -231,6 +236,10 @@ export class CloudRepo implements Repo {
       categories,
       transactions,
       recurring,
+      budgets,
+      goals: goals.map(({ saved: _s, ...g }) => g),
+      goal_deposits: (check(deposits) as GoalDeposit[]).map(num),
+      rules,
     };
   }
 
@@ -246,7 +255,8 @@ export class CloudRepo implements Repo {
 
     // Prázdný účet: smažeme výchozí kategorie a případný účet z onboardingu, nahradíme je zálohou.
     check(await this.sb.from("accounts").delete().eq("user_id", user_id));
-    check(await this.sb.from("categories").delete().eq("user_id", user_id));
+    check(await this.sb.from("goals").delete().eq("user_id", user_id));
+    check(await this.sb.from("categories").delete().eq("user_id", user_id)); // kaskádně i rozpočty a pravidla
     const ins = async (table: string, rows: object[]) => {
       for (let i = 0; i < rows.length; i += CHUNK) check(await this.sb.from(table).insert(rows.slice(i, i + CHUNK).map((r) => ({ ...r, user_id }))));
     };
@@ -291,8 +301,110 @@ export class CloudRepo implements Repo {
         recurring_id: map(t.recurring_id),
       })),
     );
+    await ins(
+      "budgets",
+      (b.budgets ?? []).filter((x) => ids.has(x.category_id)).map((x) => ({ id: map(x.id), category_id: map(x.category_id), limit_amount: x.limit_amount })),
+    );
+    await ins(
+      "category_rules",
+      (b.rules ?? []).filter((x) => ids.has(x.category_id)).map((x) => ({ id: map(x.id), category_id: map(x.category_id), match_text: x.match_text, created_at: x.created_at })),
+    );
+    await ins(
+      "goals",
+      (b.goals ?? []).map((g) => ({ ...pick(g, ["name", "target_amount", "deadline", "icon", "color", "archived", "created_at"]), id: map(g.id) })),
+    );
+    await ins(
+      "goal_deposits",
+      (b.goal_deposits ?? []).filter((d) => ids.has(d.goal_id)).map((d) => ({ ...pick(d, ["amount", "date", "note", "created_at"]), id: map(d.id), goal_id: map(d.goal_id) })),
+    );
     check(await this.sb.from("profiles").upsert({ id: user_id, currency: b.profile.currency, monthly_income: b.profile.monthly_income, monthly_budget: b.profile.monthly_budget, onboarded_at: b.profile.onboarded_at ?? new Date().toISOString() }));
     this.changed();
+  }
+
+  // ---------- Rozpočty ----------
+  async listBudgets() {
+    return (check(await this.sb.from("budgets").select("id, category_id, limit_amount")) as Budget[]).map((b) => ({ ...b, limit_amount: Number(b.limit_amount) }));
+  }
+
+  async setBudget(categoryId: string, limit: number | null) {
+    if (limit === null || limit <= 0) check(await this.sb.from("budgets").delete().eq("category_id", categoryId));
+    else check(await this.sb.from("budgets").upsert({ user_id: await this.uid(), category_id: categoryId, limit_amount: limit }, { onConflict: "user_id,category_id" }));
+    this.changed();
+  }
+
+  // ---------- Cíle ----------
+  async listGoals() {
+    const [goals, totals] = await Promise.all([this.sb.from("goals").select("*").order("archived").order("created_at"), this.sb.from("goal_totals").select("goal_id, saved")]);
+    const saved = new Map((check(totals) ?? []).map((t) => [t.goal_id as string, Number(t.saved)]));
+    return (check(goals) as Goal[]).map((g) => ({ ...g, target_amount: Number(g.target_amount), saved: saved.get(g.id) ?? 0 }));
+  }
+
+  async saveGoal(id: string | null, data: Parameters<Repo["saveGoal"]>[1]) {
+    let goalId = id;
+    if (id) check(await this.sb.from("goals").update(data).eq("id", id));
+    else goalId = check(await this.sb.from("goals").insert({ ...data, user_id: await this.uid() }).select("id").single())!.id;
+    this.changed();
+    return goalId!;
+  }
+
+  async deleteGoal(id: string) {
+    check(await this.sb.from("goals").delete().eq("id", id));
+    this.changed();
+  }
+
+  async listGoalDeposits(goalId: string) {
+    const data = check(await this.sb.from("goal_deposits").select("*").eq("goal_id", goalId).order("date", { ascending: false }).order("created_at", { ascending: false })) as GoalDeposit[];
+    return data.map(num);
+  }
+
+  async addGoalDeposit(goalId: string, amount: number, date: string, note: string) {
+    check(await this.sb.from("goal_deposits").insert({ user_id: await this.uid(), goal_id: goalId, amount, date, note }));
+    this.changed();
+  }
+
+  async deleteGoalDeposit(id: string) {
+    check(await this.sb.from("goal_deposits").delete().eq("id", id));
+    this.changed();
+  }
+
+  // ---------- Pravidla ----------
+  async listRules() {
+    const data = check(await this.sb.from("category_rules").select("id, match_text, category_id, created_at")) as CategoryRule[];
+    return data.sort((a, b) => a.match_text.localeCompare(b.match_text, "cs"));
+  }
+
+  async saveRule(id: string | null, data: Parameters<Repo["saveRule"]>[1]) {
+    const same = id ? null : (await this.listRules()).find((r) => r.match_text.trim().toLowerCase() === data.match_text.trim().toLowerCase());
+    const target = id ?? same?.id;
+    if (target) check(await this.sb.from("category_rules").update(data).eq("id", target));
+    else check(await this.sb.from("category_rules").insert({ ...data, user_id: await this.uid() }));
+    this.changed();
+  }
+
+  async deleteRule(id: string) {
+    check(await this.sb.from("category_rules").delete().eq("id", id));
+    this.changed();
+  }
+
+  async applyRules() {
+    const [rules, categories] = await Promise.all([this.listRules(), this.listCategories()]);
+    if (!rules.length) return 0;
+    const typeOf = new Map(categories.map((c) => [c.id, c.type]));
+    const open = (check(await this.sb.from("transactions").select("id, type, note").is("category_id", null).neq("type", "transfer").neq("note", "")) ?? []) as Pick<Transaction, "id" | "type" | "note">[];
+    const byCategory = new Map<string, string[]>();
+    for (const t of open) {
+      const rule = matchRule(t.note, rules.filter((r) => typeOf.get(r.category_id) === t.type));
+      if (rule) byCategory.set(rule.category_id, [...(byCategory.get(rule.category_id) ?? []), t.id]);
+    }
+    let n = 0;
+    for (const [categoryId, txIds] of byCategory) {
+      for (let i = 0; i < txIds.length; i += CHUNK) {
+        check(await this.sb.from("transactions").update({ category_id: categoryId }).in("id", txIds.slice(i, i + CHUNK)));
+      }
+      n += txIds.length;
+    }
+    if (n) this.changed();
+    return n;
   }
 
   async deleteAll() {

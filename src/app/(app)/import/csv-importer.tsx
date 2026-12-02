@@ -6,6 +6,7 @@ import { repo } from "@/lib/store";
 import { mapRows, parseCSV, type ColumnMapping } from "@/lib/domain/csv";
 import { formatDate } from "@/lib/domain/dates";
 import { formatMoney } from "@/lib/domain/money";
+import { matchRule } from "@/lib/domain/rules";
 
 function guess(header: string[], words: string[]): number {
   return header.findIndex((h) => words.some((w) => h.toLowerCase().includes(w)));
@@ -53,12 +54,21 @@ export function CsvImporter({ accounts }: { accounts: { id: string; name: string
       if (!mapped?.rows.length) return;
       setError(null);
       let inserted: number, skipped: number;
+      let categorized = 0;
       try {
-        ({ inserted, skipped } = await repo().importTransactions(accountId, mapped.rows));
+        // Automatická kategorizace podle pravidel (Více → Pravidla).
+        const [rules, categories] = await Promise.all([repo().listRules(), repo().listCategories()]);
+        const typeOf = new Map(categories.map((c) => [c.id, c.type]));
+        const rows = mapped.rows.map((r) => {
+          const rule = matchRule(r.note, rules.filter((x) => typeOf.get(x.category_id) === r.type));
+          if (rule) categorized++;
+          return { ...r, category_id: rule?.category_id ?? null };
+        });
+        ({ inserted, skipped } = await repo().importTransactions(accountId, rows));
       } catch (e) {
         return setError("Import se nezdařil: " + (e instanceof Error ? e.message : ""));
       }
-      setResult(`Importováno ${inserted} transakcí${skipped ? `, ${skipped} už v aplikaci bylo` : ""}.`);
+      setResult(`Importováno ${inserted} transakcí${skipped ? `, ${skipped} už v aplikaci bylo` : ""}.${categorized ? ` Automaticky zařazeno podle pravidel: ${categorized}.` : ""}`);
       setRows(null);
     });
 
@@ -152,7 +162,7 @@ export function CsvImporter({ accounts }: { accounts: { id: string; name: string
           <button className="btn-primary w-full py-3" disabled={pending || mapped.rows.length === 0} onClick={submit}>
             {pending ? "Importuji…" : `Importovat ${mapped.rows.length} transakcí`}
           </button>
-          <p className="text-xs text-muted">Kategorie importovaných transakcí můžeš doplnit v jejich detailu. Automatická pravidla přibudou ve Fázi 2.</p>
+          <p className="text-xs text-muted">Kategorie se doplní podle tvých pravidel (Více → Pravidla kategorizace). Zbytek zařadíš v detailu transakce – aplikace ti pak nabídne vytvořit pravidlo.</p>
         </>
       )}
     </div>

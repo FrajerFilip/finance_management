@@ -102,7 +102,16 @@ export const importRowSchema = z.object({
 });
 
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; redirect?: string } | undefined;
+export type FormState =
+  | {
+      error?: string;
+      fieldErrors?: Record<string, string>;
+      ok?: boolean;
+      redirect?: string;
+      /** Po ručním přeřazení transakce nabídneme pravidlo (Fáze 2). */
+      suggestRule?: { match_text: string; category_id: string };
+    }
+  | undefined;
 
 export function formErrors(err: z.ZodError): FormState {
   const fieldErrors: Record<string, string> = {};
@@ -112,3 +121,34 @@ export function formErrors(err: z.ZodError): FormState {
   }
   return { error: "Zkontroluj zvýrazněná pole", fieldErrors };
 }
+
+// ---------- Fáze 2 ----------
+export const budgetSchema = z.object({
+  category_id: uuid,
+  limit_amount: optionalAmountField,
+});
+
+export const goalSchema = z.object({
+  name: z.string().trim().min(1, "Zadej název").max(60),
+  target_amount: amountField,
+  deadline: z
+    .string()
+    .optional()
+    .transform((s) => (s ? s : null))
+    .pipe(dateField.nullable()),
+  icon: z.string().trim().min(1).max(8),
+  color: colorSchema,
+});
+
+export const depositSchema = z.object({
+  goal_id: uuid,
+  kind: z.enum(["deposit", "withdraw"]).default("deposit"),
+  amount: amountField,
+  date: dateField,
+  note: z.string().trim().max(200).default(""),
+});
+
+export const ruleSchema = z.object({
+  match_text: z.string().trim().min(2, "Zadej aspoň 2 znaky").max(60),
+  category_id: uuid,
+});

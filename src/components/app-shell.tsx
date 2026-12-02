@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BottomNav } from "./bottom-nav";
+import { LockGate } from "./lock-screen";
 import { repo } from "@/lib/store";
 import { CLOUD_ENABLED, supabase } from "@/lib/supabase/client";
 import { todayISO } from "@/lib/domain/dates";
@@ -38,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   return (
-    <>
+    <LockGate>
       <main className="mx-auto max-w-xl px-4 pb-28 pt-[env(safe-area-inset-top)]">
         {error ? (
           <div className="card mt-16 p-6 text-center">
@@ -55,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </main>
       <BottomNav />
-    </>
+    </LockGate>
   );
 }
 

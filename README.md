@@ -14,7 +14,7 @@ Aplikace má dva režimy:
 
 Začni bez serveru. Cloud jde zapnout kdykoli později a data z telefonu se do něj přenesou (viz níže).
 
-**Stav:** Fáze 1 (MVP) hotová. Rozhodnutí jsou v [`DECISIONS.md`](DECISIONS.md).
+**Stav:** Fáze 1 (MVP) a Fáze 2 (rozpočty, cíle, analýzy) hotové. Rozhodnutí jsou v [`DECISIONS.md`](DECISIONS.md).
 
 ## Technologie
 
@@ -28,7 +28,9 @@ src/
   app/(auth)/          přihlášení, registrace (jen cloudový režim)
   app/onboarding/      první spuštění
   lib/store/           úložiště: repo.ts (rozhraní), local.ts (IndexedDB), cloud.ts (Supabase)
-  lib/domain/          čisté výpočty + testy (peníze, data, zůstatky, opakování, CSV)
+  lib/domain/          čisté výpočty + testy (peníze, data, zůstatky, opakování, CSV,
+                       rozpočty, cíle, analýzy, pravidla)
+  lib/lock.ts          zámek aplikace (PIN, WebAuthn)
   lib/actions.ts       zpracování formulářů (validace Zod → úložiště)
   components/          sdílené komponenty
 supabase/migrations/   SQL schéma s RLS (jen pro cloudový režim)
@@ -107,7 +109,7 @@ Až budeš chtít synchronizaci mezi zařízeními:
 ### 1. Supabase projekt a migrace
 
 1. Na [supabase.com](https://supabase.com) vytvoř **New project** (tarif Free, region např. *Central EU (Frankfurt)*).
-2. **SQL Editor → New query** → vlož obsah [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) → **Run**. Vytvoří tabulky, RLS politiky a výchozí kategorie. Skript jde spustit opakovaně.
+2. **SQL Editor → New query** → vlož obsah [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) → **Run**. Pak stejně [`0002_phase2.sql`](supabase/migrations/0002_phase2.sql) (rozpočty, cíle, pravidla). Vytvoří tabulky, RLS politiky a výchozí kategorie. Skripty jde spustit opakovaně.
 3. **Authentication → URL Configuration:** *Site URL* = adresa aplikace; do *Redirect URLs* přidej `https://TVOJE-APP.vercel.app/auth/confirm/` (a `http://localhost:3000/auth/confirm/` pro vývoj).
 
 > Free projekt se po týdnu nečinnosti uspí. Probudíš ho v dashboardu Supabase tlačítkem **Restore project**; data zůstanou.
@@ -144,6 +146,15 @@ Otevři novou verzi aplikace na zařízení, kde máš data → zaregistruj se �
 - Import CSV z banky s mapováním sloupců a ochranou proti duplicitám, export do CSV
 - Záloha a obnova (JSON), offline režim, tmavý režim, „skrýt částky“, smazání všech dat
 - Volitelně cloud: registrace, RLS, synchronizace, přenos lokálních dat
+
+## Co umí Fáze 2
+
+- **Rozpočty:** měsíční limit pro kategorie, progress bary (zelená < 80 %, oranžová 80–100 %, červená > 100 %), upozornění při 80 % a 100 % na přehledu i v Rozpočtech, **bezpečná denní útrata**, přepínání měsíců
+- **Spořicí cíle:** název, cílová částka, termín, ikona a barva; vklady i výběry, progress a doporučená měsíční úložka
+- **Předplatné:** všechny pravidelné výdaje s měsíčním a ročním součtem
+- **Analýzy:** příjmy a výdaje za 12 měsíců (graf i tabulka), míra úspor, průměrná měsíční útrata po kategoriích, největší výdaje za zvolené období, kalendář s intenzitou útrat
+- **Automatická kategorizace:** pravidla podle textu popisu; po ručním přeřazení transakce aplikace pravidlo sama nabídne; používají se i při importu z banky
+- **Zámek aplikace:** PIN a volitelně otisk prstu / Face ID (WebAuthn), automatické zamčení po návratu z pozadí
 
 ## Placené funkce (Fáze 3)
 

@@ -1,4 +1,4 @@
-import type { Account, AccountType, AccountWithBalance, Category, CategoryType, Profile, Recurring, RecurringFrequency, Transaction, TransactionType } from "../types";
+import type { Account, AccountType, AccountWithBalance, Budget, Category, CategoryRule, CategoryType, Goal, GoalDeposit, GoalWithSaved, Profile, Recurring, RecurringFrequency, Transaction, TransactionType } from "../types";
 import type { ImportedRow } from "../domain/csv";
 
 /**
@@ -34,7 +34,25 @@ export interface Repo {
   /** Zapíše splatné výskyty opakovaných transakcí do `today` včetně. */
   materializeRecurring(today: string): Promise<number>;
 
-  importTransactions(accountId: string, rows: ImportedRow[]): Promise<{ inserted: number; skipped: number }>;
+  importTransactions(accountId: string, rows: ImportRow[]): Promise<{ inserted: number; skipped: number }>;
+
+  // ---------- Fáze 2 ----------
+  listBudgets(): Promise<Budget[]>;
+  /** Nastaví měsíční limit kategorie; `null` limit zruší. */
+  setBudget(categoryId: string, limit: number | null): Promise<void>;
+
+  listGoals(): Promise<GoalWithSaved[]>;
+  saveGoal(id: string | null, data: GoalInput): Promise<string>;
+  deleteGoal(id: string): Promise<void>;
+  listGoalDeposits(goalId: string): Promise<GoalDeposit[]>;
+  addGoalDeposit(goalId: string, amount: number, date: string, note: string): Promise<void>;
+  deleteGoalDeposit(id: string): Promise<void>;
+
+  listRules(): Promise<CategoryRule[]>;
+  saveRule(id: string | null, data: RuleInput): Promise<void>;
+  deleteRule(id: string): Promise<void>;
+  /** Doplní kategorii nezařazeným transakcím podle pravidel. Vrací počet změněných. */
+  applyRules(): Promise<number>;
 
   exportBackup(): Promise<Backup>;
   /** Obnoví zálohu. Lokálně nahradí vše; v cloudu jen do prázdného účtu. */
@@ -76,6 +94,22 @@ export interface TxInput {
   note: string;
 }
 
+export type ImportRow = ImportedRow & { category_id?: string | null };
+
+export interface GoalInput {
+  name: string;
+  target_amount: number;
+  deadline: string | null;
+  icon: string;
+  color: string;
+  archived?: boolean;
+}
+
+export interface RuleInput {
+  match_text: string;
+  category_id: string;
+}
+
 export interface TxFilter {
   from?: string;
   to?: string;
@@ -88,7 +122,7 @@ export interface TxFilter {
   limit?: number;
 }
 
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 export interface Backup {
   app: "finance";
@@ -99,6 +133,11 @@ export interface Backup {
   categories: Category[];
   transactions: Transaction[];
   recurring: Recurring[];
+  // od verze 2 (Fáze 2) – ve starších zálohách chybí
+  budgets?: Budget[];
+  goals?: Goal[];
+  goal_deposits?: GoalDeposit[];
+  rules?: CategoryRule[];
 }
 
 export function isBackup(x: unknown): x is Backup {
