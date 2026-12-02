@@ -139,7 +139,7 @@ export class LocalRepo implements Repo {
         if (!a) throw new Error("Účet nenalezen");
         Object.assign(a, data);
       } else {
-        s.accounts.push({ id: uuid(), ...data, currency: s.profile.currency, archived: false, sort_order: s.accounts.length });
+        s.accounts.push({ id: uuid(), ...data, currency: data.currency ?? s.profile.currency, archived: false, sort_order: s.accounts.length });
       }
     });
   }

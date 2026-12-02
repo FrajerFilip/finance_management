@@ -10,12 +10,17 @@ import { CategoryChart, type Slice } from "@/components/category-chart";
 import { BackupReminder } from "@/components/backup";
 import { Skeleton } from "@/components/app-shell";
 import { useQuery } from "@/lib/store";
-import { monthName, monthRange, parseISO, todayISO } from "@/lib/domain/dates";
+import { addDays, monthName, monthRange, parseISO, todayISO } from "@/lib/domain/dates";
+import { noSpendStreak } from "@/lib/domain/gamification";
+import { streakStart, wastefulSet } from "@/lib/gamification-view";
 import { expensesByCategory, percentChange, periodTotals } from "@/lib/domain/balances";
 import { makeTxViewer } from "@/lib/lookup";
 import { budgetOverview } from "@/lib/budget-view";
 import { safeDailySpend } from "@/lib/domain/budgets";
 import { LevelIcon } from "@/components/progress";
+import { MissingRates } from "@/components/missing-rates";
+import { moneyContext, totalInBase } from "@/lib/money-view";
+import { monthTitle } from "@/components/month-switcher";
 
 export default function DashboardPage() {
   const today = todayISO();
@@ -23,20 +28,27 @@ export default function DashboardPage() {
   const prev = monthRange(today, -1);
   const { data } = useQuery(
     async (r) => {
-      const [profile, accounts, categories, txs, recent, budgets] = await Promise.all([
+      const [profile, accounts, categories, rawTxs, recent, budgets, streakTxs, allAccounts, rates] = await Promise.all([
         r.getProfile(),
         r.listAccounts(),
         r.listCategories(),
         r.queryTransactions({ from: prev.start, to: cur.end }),
         r.queryTransactions({ limit: 8 }),
         r.listBudgets(),
+        r.queryTransactions({ from: addDays(todayISO(), -400), type: "expense" }),
+        r.listAccounts({ includeArchived: true }),
+        r.listRates(),
       ]);
-      return { profile, accounts, categories, txs, recent, budgets };
+      const mc = moneyContext(profile.currency, allAccounts, rates);
+      const { txs, missing } = mc.inBase(rawTxs);
+      const total = totalInBase(accounts, mc.conv);
+      return { profile, accounts: allAccounts.filter((a) => !a.archived), categories, txs, recent, budgets, streakTxs, total: total.total, missing: [...new Set([...missing, ...total.missing])] };
     },
     [today],
   );
   if (!data) return <Skeleton />;
-  const { profile, accounts, categories, txs, recent, budgets } = data;
+  const { profile, accounts, categories, txs, recent, budgets, streakTxs, total, missing } = data;
+  const streak = noSpendStreak(streakTxs, wastefulSet(profile, categories), streakStart(profile, today), today);
   const ov = budgetOverview(profile, budgets, categories, txs, cur.start, cur.end);
   const alerts = ov.rows.filter((r) => r.alert);
   const currency = profile.currency;
@@ -45,7 +57,6 @@ export default function DashboardPage() {
   // Minulý měsíc srovnáváme ke stejnému dni, aby porovnání bylo férové.
   const sameDay = prev.start.slice(0, 8) + String(Math.min(parseISO(today).d, parseISO(prev.end).d)).padStart(2, "0");
   const change = percentChange(now.expense, periodTotals(txs, prev.start, sameDay).expense);
-  const total = accounts.reduce((s, a) => s + a.balance, 0);
 
   const catMap = new Map(categories.map((c) => [c.id, c]));
   const slices: Slice[] = [...expensesByCategory(txs, categories, cur.start, cur.end).entries()]
@@ -62,6 +73,18 @@ export default function DashboardPage() {
     <>
       <PageHeader title={m[0].toUpperCase() + m.slice(1)} />
       <BackupReminder hasData={recent.length > 0} />
+      <MissingRates currencies={missing} />
+      {parseISO(today).d <= 7 && recent.length > 0 && (
+        <Link href="/shrnuti" className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-sm hover:bg-surface-2">
+          <span className="text-xl" aria-hidden>
+            🖼️
+          </span>
+          <span className="flex-1">
+            <strong>{monthTitle(monthRange(today, -1).start.slice(0, 7))} v číslech</strong> – podívej se, jak se ti dařilo.
+          </span>
+          <span className="font-semibold text-brand">Otevřít</span>
+        </Link>
+      )}
       {alerts.length > 0 && (
         <Link href="/rozpocty" className="mb-4 block space-y-1 rounded-2xl border border-warn/40 bg-warn/10 p-3 text-sm" aria-label="Upozornění na rozpočty">
           {alerts.map((a) => (
@@ -128,6 +151,22 @@ export default function DashboardPage() {
         </span>
         <span className="text-sm font-semibold text-brand">Účty →</span>
       </Link>
+
+      {recent.length > 0 && (
+        <Link href="/odznaky" className="card mb-4 flex items-center gap-3 p-4 hover:bg-surface-2">
+          <span className="text-2xl" aria-hidden>
+            🔥
+          </span>
+          <span className="flex-1 text-sm">
+            <strong className="text-base">
+              {streak.current} {streak.current === 1 ? "den" : streak.current >= 2 && streak.current <= 4 ? "dny" : "dní"}
+            </strong>{" "}
+            bez zbytečné útraty
+            <span className="block text-xs text-muted">nejdelší série {streak.best}</span>
+          </span>
+          <span className="text-sm font-semibold text-brand">Odznaky →</span>
+        </Link>
+      )}
 
       {slices.length > 0 && (
         <section className="card mb-4 p-4">

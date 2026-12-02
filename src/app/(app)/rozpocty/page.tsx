@@ -13,6 +13,8 @@ import { budgetOverview } from "@/lib/budget-view";
 import { monthRange, todayISO } from "@/lib/domain/dates";
 import { daysLeftInMonth, safeDailySpend } from "@/lib/domain/budgets";
 import { BudgetEditor } from "./budget-editor";
+import { MissingRates } from "@/components/missing-rates";
+import { moneyContext } from "@/lib/money-view";
 
 export default function BudgetsPage() {
   return (
@@ -31,8 +33,16 @@ function Budgets() {
 
   const { data } = useQuery(
     async (r) => {
-      const [profile, categories, budgets, txs] = await Promise.all([r.getProfile(), r.listCategories(), r.listBudgets(), r.queryTransactions({ from: range.start, to: range.end, type: "expense" })]);
-      return { profile, categories, budgets, txs };
+      const [profile, categories, budgets, raw, accounts, rates] = await Promise.all([
+        r.getProfile(),
+        r.listCategories(),
+        r.listBudgets(),
+        r.queryTransactions({ from: range.start, to: range.end, type: "expense" }),
+        r.listAccounts({ includeArchived: true }),
+        r.listRates(),
+      ]);
+      const { txs, missing } = moneyContext(profile.currency, accounts, rates).inBase(raw);
+      return { profile, categories, budgets, txs, missing };
     },
     [month],
   );
@@ -48,6 +58,7 @@ function Budgets() {
   return (
     <>
       <PageHeader title="Rozpočty" />
+      <MissingRates currencies={data.missing} />
       <div className="card mb-4 px-2 py-1">
         <MonthSwitcher month={month} today={today} path="/rozpocty" />
       </div>

@@ -2,7 +2,7 @@
 // - statické soubory (JS/CSS/ikony): z cache, jinak ze sítě
 // - stránky: ze sítě, při výpadku z cache (stránky jsou jen „kostra“, data jsou v IndexedDB/Supabase)
 // Odpovědi Supabase API se nikdy necachují.
-const CACHE = "finance-v2";
+const CACHE = "finance-v3";
 const PRECACHE = ["/", "/offline.html", "/icons/icon-192.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
@@ -29,7 +29,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/ocr/")) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => put(req, res))));
     return;
   }

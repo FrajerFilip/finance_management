@@ -13,6 +13,8 @@ import { expensesByCategory } from "@/lib/domain/balances";
 import { todayISO } from "@/lib/domain/dates";
 import { businessCSV, downloadFile } from "@/lib/export";
 import { monthTitle } from "@/components/month-switcher";
+import { MissingRates } from "@/components/missing-rates";
+import { moneyContext } from "@/lib/money-view";
 
 export default function BusinessPage() {
   const today = todayISO();
@@ -20,8 +22,15 @@ export default function BusinessPage() {
   const [rate, setRate] = useState(60);
   const { data } = useQuery(
     async (r) => {
-      const [profile, categories, txs] = await Promise.all([r.getProfile(), r.listCategories(), r.queryTransactions({ from: `${year}-01-01`, to: `${year}-12-31`, business: true })]);
-      return { profile, categories, txs };
+      const [profile, categories, raw, accounts, rates] = await Promise.all([
+        r.getProfile(),
+        r.listCategories(),
+        r.queryTransactions({ from: `${year}-01-01`, to: `${year}-12-31`, business: true }),
+        r.listAccounts({ includeArchived: true }),
+        r.listRates(),
+      ]);
+      const { txs, missing } = moneyContext(profile.currency, accounts, rates).inBase(raw);
+      return { profile, categories, txs, missing };
     },
     [year],
   );
@@ -66,6 +75,7 @@ export default function BusinessPage() {
           </button>
         }
       />
+      <MissingRates currencies={data.missing} />
       <div className="card mb-4 flex items-center justify-between px-2 py-1">
         <button className="rounded-full p-2 hover:bg-surface-2" onClick={() => setYear(year - 1)} aria-label="Předchozí rok">
           <ChevronLeft size={20} />

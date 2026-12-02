@@ -19,7 +19,7 @@ export function TxRow({ view, currency }: { view: TxView; currency: string }) {
           {(tx.tags?.length ?? 0) > 0 && <span className="truncate"> · {tx.tags!.map((t) => "#" + t).join(" ")}</span>}
         </span>
       </span>
-      <Money cents={tx.amount} currency={currency} type={tx.type} colored className="font-semibold" />
+      <Money cents={tx.amount} currency={view.currency ?? currency} type={tx.type} colored className="font-semibold" />
     </Link>
   );
 }

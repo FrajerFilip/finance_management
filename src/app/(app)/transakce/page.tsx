@@ -16,6 +16,7 @@ import { dayLabel, isValidISODate, monthRange, todayISO } from "@/lib/domain/dat
 import { parseAmount } from "@/lib/domain/money";
 import { periodTotals } from "@/lib/domain/balances";
 import { makeTxViewer } from "@/lib/lookup";
+import { moneyContext } from "@/lib/money-view";
 import { TX_TYPE_LABELS } from "@/lib/types";
 
 const LIMIT = 1000;
@@ -43,7 +44,7 @@ function Transactions() {
 
   const { data } = useQuery(
     async (r) => {
-      const [profile, accounts, categories] = await Promise.all([r.getProfile(), r.listAccounts({ includeArchived: true }), r.listCategories()]);
+      const [profile, accounts, categories, rates] = await Promise.all([r.getProfile(), r.listAccounts({ includeArchived: true }), r.listCategories(), r.listRates()]);
       const f: TxFilter = { from: od, to: doDate, limit: LIMIT };
       if (sp.typ === "expense" || sp.typ === "income" || sp.typ === "transfer") f.type = sp.typ;
       if (sp.ucet && accounts.some((a) => a.id === sp.ucet)) f.accountId = sp.ucet;
@@ -54,7 +55,7 @@ function Transactions() {
       if (sp.rozsah === "firemni") f.business = true;
       if (sp.rozsah === "osobni") f.business = false;
       if (sp.stitek) f.tag = sp.stitek;
-      return { profile, accounts, categories, txs: await r.queryTransactions(f) };
+      return { profile, accounts, categories, rates, txs: await r.queryTransactions(f) };
     },
     [params.toString()],
   );
@@ -75,7 +76,7 @@ function Transactions() {
     if (!g || g.date !== t.date) groups.push((g = { date: t.date, label: dayLabel(t.date, today), items: [] }));
     g.items.push(view(t));
   }
-  const totals = periodTotals(txs, od, doDate);
+  const totals = periodTotals(moneyContext(profile.currency, accounts, data.rates).inBase(txs).txs, od, doDate);
   const filtersActive = FILTER_KEYS.some((k) => sp[k]);
   const mainCats = categories.filter((c) => !c.parent_id && !c.archived);
 

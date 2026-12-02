@@ -14,7 +14,7 @@ Aplikace má dva režimy:
 
 Začni bez serveru. Cloud jde zapnout kdykoli později a data z telefonu se do něj přenesou (viz níže).
 
-**Stav:** Fáze 1 (MVP) a Fáze 2 (rozpočty, cíle, analýzy) hotové. Rozhodnutí jsou v [`DECISIONS.md`](DECISIONS.md).
+**Stav:** Fáze 1, 2 a 3 hotové (AI asistent a napojení na banku jsou jen připravené – vyžadují placené služby). Rozhodnutí jsou v [`DECISIONS.md`](DECISIONS.md).
 
 ## Technologie
 
@@ -109,7 +109,7 @@ Až budeš chtít synchronizaci mezi zařízeními:
 ### 1. Supabase projekt a migrace
 
 1. Na [supabase.com](https://supabase.com) vytvoř **New project** (tarif Free, region např. *Central EU (Frankfurt)*).
-2. **SQL Editor → New query** → vlož obsah [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) → **Run**. Pak stejně [`0002_phase2.sql`](supabase/migrations/0002_phase2.sql) (rozpočty, cíle, pravidla). Vytvoří tabulky, RLS politiky a výchozí kategorie. Skripty jde spustit opakovaně.
+2. **SQL Editor → New query** → vlož obsah [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) → **Run**. Pak stejně postupně [`0002_phase2.sql`](supabase/migrations/0002_phase2.sql), [`0003_phase3.sql`](supabase/migrations/0003_phase3.sql) a [`0004_household.sql`](supabase/migrations/0004_household.sql) – vždy v tomto pořadí. Vytvoří tabulky, RLS politiky a výchozí kategorie. Skripty jde spustit opakovaně.
 3. **Authentication → URL Configuration:** *Site URL* = adresa aplikace; do *Redirect URLs* přidej `https://TVOJE-APP.vercel.app/auth/confirm/` (a `http://localhost:3000/auth/confirm/` pro vývoj).
 
 > Free projekt se po týdnu nečinnosti uspí. Probudíš ho v dashboardu Supabase tlačítkem **Restore project**; data zůstanou.
@@ -128,7 +128,21 @@ V Supabase **Project Settings → API** zkopíruj *Project URL* a klíč `anon` 
 
 Anon klíč je veřejný (data chrání RLS politiky). Klíč `service_role` **nikdy** nepoužívej.
 
-### 3. Přenos dat z telefonu
+### 3. (Volitelně) Automatické kurzy ČNB
+
+ČNB nedovoluje stahovat kurzy přímo z prohlížeče, proto je v projektu malá serverová funkce (zdarma ve Free tarifu). Nainstaluj [Supabase CLI](https://supabase.com/docs/guides/cli) a spusť:
+
+```bash
+supabase login
+```
+
+```bash
+supabase functions deploy cnb-rates --no-verify-jwt --project-ref TVUJ_PROJECT_REF
+```
+
+Bez ní jdou kurzy zadat ručně (Více → Kurzy měn).
+
+### 4. Přenos dat z telefonu
 
 Otevři novou verzi aplikace na zařízení, kde máš data → zaregistruj se → **Více → Nastavení → Data z tohoto zařízení → Přenést do cloudu**. Přenos jde jen do prázdného cloudového účtu; kopie v prohlížeči zůstane jako záloha.
 
@@ -156,6 +170,17 @@ Otevři novou verzi aplikace na zařízení, kde máš data → zaregistruj se �
 - **Automatická kategorizace:** pravidla podle textu popisu; po ručním přeřazení transakce aplikace pravidlo sama nabídne; používají se i při importu z banky
 - **Zámek aplikace:** PIN a volitelně otisk prstu / Face ID (WebAuthn), automatické zamčení po návratu z pozadí
 
+## Co umí Fáze 3
+
+- **Dluhy a půjčky:** kdo dluží tobě a komu ty, splátky, splatnost, upozornění po splatnosti
+- **Dělení útrat:** skupiny (spolubydlení, chata…), rovným dílem nebo přesnými částkami, kdo komu kolik dluží, vyrovnání
+- **Režim podnikání (OSVČ):** firemní transakce, štítky, roční přehled, srovnání s paušálními výdaji, CSV pro daňové přiznání
+- **Měsíc v číslech:** shrnutí měsíce jako obrázek ke sdílení (i bez částek)
+- **Gamifikace:** série dní bez zbytečných útrat, odznaky
+- **Skenování účtenek:** fotka → rozpoznání textu přímo v telefonu (Tesseract.js) → předvyplněná částka, datum a obchod
+- **Více měn:** účty v cizí měně, převody mezi měnami, přepočet součtů, kurzy ČNB (ručně nebo automaticky v cloudu)
+- **Sdílená domácnost** (cloud): pozvání partnera kódem, společné účty, transakce a rozpočty
+
 ## Placené funkce (Fáze 3)
 
-Funkce vyžadující placené API (AI asistent, napojení na banku, AI OCR) jsou vypnuté – viz `src/lib/features.ts`. Jejich klíče nikdy nepůjdou do prohlížeče; budou potřebovat serverovou funkci (např. Supabase Edge Function).
+Funkce vyžadující placené API (AI asistent, napojení na banku) jsou vypnuté a bez UI – rozhraní jsou připravená v `src/lib/integrations/`, přepínače v `src/lib/features.ts`. Jejich klíče nikdy nepůjdou do prohlížeče; budou potřebovat serverovou funkci (např. Supabase Edge Function). Skenování účtenek běží zdarma přes Tesseract.js.

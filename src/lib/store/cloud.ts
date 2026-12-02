@@ -29,11 +29,28 @@ export class CloudRepo implements Repo {
     this.listeners.forEach((l) => l());
   }
 
+  private spaceCache: { user: string; space: string } | null = null;
+
+  /**
+   * ID „prostoru“, do kterého se zapisuje: vlastní účet, nebo vlastník sdílené
+   * domácnosti, ve které je uživatel členem (viz migrace 0004).
+   */
   private async uid(): Promise<string> {
     const { data } = await this.sb.auth.getSession();
     const id = data.session?.user.id;
     if (!id) throw new Error("Nejsi přihlášený/á.");
-    return id;
+    if (this.spaceCache?.user === id) return this.spaceCache.space;
+    const { data: space, error } = await this.sb.rpc("current_space");
+    // Bez migrace 0004 funkce neexistuje → prostor = vlastní účet.
+    const resolved = !error && typeof space === "string" ? space : id;
+    this.spaceCache = { user: id, space: resolved };
+    return resolved;
+  }
+
+  /** Po vstupu do domácnosti / odchodu z ní se prostor změní. */
+  resetSpace() {
+    this.spaceCache = null;
+    this.changed();
   }
 
   // ---------- Profil ----------

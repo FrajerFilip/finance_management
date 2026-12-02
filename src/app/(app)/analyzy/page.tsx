@@ -14,6 +14,8 @@ import { averageMonthlyByCategory, monthlyTrend, savingsRate, spendingCalendar, 
 import { formatDate, monthRange, todayISO } from "@/lib/domain/dates";
 import { periodTotals } from "@/lib/domain/balances";
 import { makeTxViewer } from "@/lib/lookup";
+import { moneyContext } from "@/lib/money-view";
+import { MissingRates } from "@/components/missing-rates";
 
 type Period = "month" | "prev" | "3m" | "12m";
 const PERIODS: { v: Period; l: string }[] = [
@@ -41,14 +43,18 @@ function Analytics() {
 
   const { data } = useQuery(
     async (r) => {
-      const [profile, accounts, categories, txs, calTxs] = await Promise.all([
+      const [profile, accounts, categories, rawTxs, rawCal, rates] = await Promise.all([
         r.getProfile(),
         r.listAccounts({ includeArchived: true }),
         r.listCategories(),
         r.queryTransactions({ from, to }),
         calMonth + "-01" < from ? r.queryTransactions({ from: cal.start, to: cal.end, type: "expense" }) : null,
+        r.listRates(),
       ]);
-      return { profile, accounts, categories, txs, calTxs };
+      const mc = moneyContext(profile.currency, accounts, rates);
+      const a = mc.inBase(rawTxs);
+      const b = rawCal ? mc.inBase(rawCal) : null;
+      return { profile, accounts, categories, txs: a.txs, calTxs: b?.txs ?? null, missing: [...new Set([...a.missing, ...(b?.missing ?? [])])] };
     },
     [calMonth],
   );
@@ -77,13 +83,14 @@ function Analytics() {
   const range =
     period === "month" ? monthRange(today) : period === "prev" ? monthRange(today, -1) : { start: monthRange(today, period === "3m" ? -2 : -11).start, end: monthRange(today).end };
   const top = topExpenses(txs, range.start, range.end, 10);
-  const view = makeTxViewer(categories, accounts);
+  const view = makeTxViewer(categories, accounts.map(({ currency: _c, ...a }) => a)); // částky už jsou v hlavní měně
   const calendar = spendingCalendar(data.calTxs ?? txs, calMonth + "-01");
   const calTotal = periodTotals(data.calTxs ?? txs, cal.start, cal.end).expense;
 
   return (
     <>
       <PageHeader title="Analýzy" back="/vice" />
+      <MissingRates currencies={data.missing} />
 
       <section className="card mb-4 p-4">
         <h2 className="mb-3 font-semibold">Příjmy a výdaje za 12 měsíců</h2>

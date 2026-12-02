@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { saveAccount, useFormAction } from "@/lib/actions";
 import { repo } from "@/lib/store";
-import { AccountTypeSelect, ColorPicker, FieldError, FormError } from "@/components/fields";
+import { AccountTypeSelect, ColorPicker, CURRENCIES, FieldError, FormError } from "@/components/fields";
 import { centsToInput } from "@/lib/domain/money";
 import type { AccountWithBalance } from "@/lib/types";
 
-export function AccountEditor({ account, label, balance }: { account?: AccountWithBalance; label?: string; balance?: React.ReactNode }) {
+export function AccountEditor({ account, label, balance, baseCurrency = "CZK" }: { account?: AccountWithBalance; label?: string; balance?: React.ReactNode; baseCurrency?: string }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useFormAction(saveAccount);
   useEffect(() => {
@@ -20,7 +20,10 @@ export function AccountEditor({ account, label, balance }: { account?: AccountWi
       <span className="h-9 w-9 shrink-0 rounded-full" style={{ background: account.color }} aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{account.name}</span>
-        <span className="text-sm text-muted">{label}</span>
+        <span className="text-sm text-muted">
+          {label}
+          {account.currency !== baseCurrency && ` · ${account.currency}`}
+        </span>
       </span>
       {balance}
     </button>
@@ -54,6 +57,15 @@ export function AccountEditor({ account, label, balance }: { account?: AccountWi
               <FieldError state={state} name="initial_balance" />
             </label>
           </div>
+          <label className="block">
+            <span className="label">Měna účtu</span>
+            <select className="input" name="currency" defaultValue={account?.currency ?? baseCurrency}>
+              {[...new Set([baseCurrency, ...CURRENCIES, account?.currency ?? baseCurrency])].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            {account && <span className="mt-1 block text-xs text-muted">Změna měny nepřepočítává existující transakce – jen určuje, v jaké měně jsou.</span>}
+          </label>
           <div>
             <span className="label">Barva</span>
             <ColorPicker name="color" defaultValue={account?.color} />

@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { Camera } from "lucide-react";
+import { matchRule } from "@/lib/domain/rules";
+import type { CategoryRule } from "@/lib/types";
 import { Copy, Trash2 } from "lucide-react";
 import { saveTransaction, useFormAction } from "@/lib/actions";
 import { FieldError, FormError } from "./fields";
 import { RulePrompt } from "./rule-prompt";
-import { centsToInput } from "@/lib/domain/money";
+import { centsToInput, parseAmount } from "@/lib/domain/money";
 import { FREQUENCY_LABELS } from "@/lib/domain/recurring";
 import type { Account, Category, Transaction, TransactionType } from "@/lib/types";
 
 interface Props {
-  accounts: Pick<Account, "id" | "name">[];
+  accounts: Pick<Account, "id" | "name" | "currency">[];
   categories: Category[];
   today: string;
   initial?: Partial<Transaction>;
@@ -19,6 +22,10 @@ interface Props {
   back?: "list" | "home";
   /** Režim podnikání – zobrazí přepínač Firemní a štítky. */
   business?: boolean;
+  /** Pravidla kategorizace – po naskenování účtenky předvyberou kategorii. */
+  rules?: CategoryRule[];
+  /** Kurzy pro odhad připsané částky při převodu mezi měnami. */
+  convert?: (amount: number, from: string, to: string) => number | null;
 }
 
 const TYPES: { v: TransactionType; l: string }[] = [
@@ -27,12 +34,32 @@ const TYPES: { v: TransactionType; l: string }[] = [
   { v: "transfer", l: "Převod" },
 ];
 
-export function TransactionForm({ accounts, categories, today, initial, editId, back = "home", business = false }: Props) {
+export function TransactionForm({ accounts, categories, today, initial, editId, back = "home", business = false, rules = [], convert }: Props) {
   const [state, action, pending] = useFormAction(saveTransaction);
   const [type, setType] = useState<TransactionType>(initial?.type ?? "expense");
   const [categoryId, setCategoryId] = useState<string | null>(initial?.category_id ?? null);
   const [accountId, setAccountId] = useState(initial?.account_id ?? accounts[0]?.id ?? "");
   const [isBusiness, setIsBusiness] = useState(!!initial?.business);
+  const [targetId, setTargetId] = useState(initial?.transfer_account_id ?? accounts.find((a) => a.id !== (initial?.account_id ?? accounts[0]?.id))?.id ?? "");
+  const fromCur = accounts.find((a) => a.id === accountId)?.currency ?? "CZK";
+  const toCur = accounts.find((a) => a.id === targetId)?.currency ?? fromCur;
+  const crossCurrency = type === "transfer" && fromCur !== toCur;
+  const [received, setReceived] = useState(initial?.transfer_amount ? centsToInput(initial.transfer_amount) : "");
+  const amountRef = useRef<HTMLInputElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const noteRef = useRef<HTMLInputElement>(null);
+
+  const onScanned = (r: { amount: number | null; date: string | null; merchant: string | null }) => {
+    switchType("expense");
+    if (r.amount && amountRef.current) amountRef.current.value = centsToInput(r.amount);
+    if (r.date && dateRef.current && r.date <= today) dateRef.current.value = r.date;
+    if (r.merchant && noteRef.current) {
+      noteRef.current.value = r.merchant;
+      const typeOf = new Map(categories.map((c) => [c.id, c.type]));
+      const rule = matchRule(r.merchant, rules.filter((x) => typeOf.get(x.category_id) === "expense"));
+      if (rule) setCategoryId(rule.category_id);
+    }
+  };
 
   const active = categories.filter((c) => !c.archived || c.id === categoryId);
   const mains = active.filter((c) => !c.parent_id && c.type === type);
@@ -57,6 +84,8 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="category_id" value={type === "transfer" ? "" : (categoryId ?? "")} />
 
+      {!editId && <ReceiptScanner onResult={onScanned} />}
+
       <div className="grid grid-cols-3 rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Typ transakce">
         {TYPES.map((t) => (
           <button
@@ -77,6 +106,7 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
           Částka
         </label>
         <input
+          ref={amountRef}
           id="amount"
           name="amount"
           inputMode="decimal"
@@ -87,6 +117,7 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
           className="num w-full bg-transparent text-center text-5xl font-bold outline-none placeholder:text-muted/40"
           required
         />
+        <p className="text-center text-sm text-muted">{fromCur}</p>
         <FieldError state={state} name="amount" />
       </div>
 
@@ -133,7 +164,16 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
       <div className="grid grid-cols-2 gap-3">
         <label className={type === "transfer" ? "" : "col-span-2 sm:col-span-1"}>
           <span className="label">{type === "transfer" ? "Z účtu" : "Účet"}</span>
-          <select className="input" name="account_id" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+          <select
+            className="input"
+            name="account_id"
+            value={accountId}
+            onChange={(e) => {
+              const v = e.target.value;
+              setAccountId(v);
+              if (v === targetId) setTargetId(accounts.find((a) => a.id !== v)?.id ?? "");
+            }}
+          >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -144,7 +184,7 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
         {type === "transfer" && (
           <label>
             <span className="label">Na účet</span>
-            <select className="input" name="transfer_account_id" defaultValue={initial?.transfer_account_id ?? accounts.find((a) => a.id !== accountId)?.id}>
+            <select className="input" name="transfer_account_id" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
               {accounts
                 .filter((a) => a.id !== accountId)
                 .map((a) => (
@@ -156,9 +196,31 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
             <FieldError state={state} name="transfer_account_id" />
           </label>
         )}
+        {crossCurrency && (
+          <label className="col-span-2">
+            <span className="label">Připíše se na cílový účet ({toCur})</span>
+            <span className="flex gap-2">
+              <input className="input num" name="transfer_amount" inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} required />
+              {convert && (
+                <button
+                  type="button"
+                  className="btn-ghost shrink-0 text-sm"
+                  onClick={() => {
+                    const a = parseAmount(amountRef.current?.value ?? "");
+                    const v = a ? convert(a, fromCur, toCur) : null;
+                    if (v) setReceived(centsToInput(v));
+                  }}
+                >
+                  Podle kurzu
+                </button>
+              )}
+            </span>
+            <FieldError state={state} name="transfer_amount" />
+          </label>
+        )}
         <label className={type === "transfer" ? "col-span-2" : "col-span-2 sm:col-span-1"}>
           <span className="label">Datum</span>
-          <input className="input" type="date" name="date" defaultValue={initial?.date ?? today} required />
+          <input ref={dateRef} className="input" type="date" name="date" defaultValue={initial?.date ?? today} required />
           <FieldError state={state} name="date" />
         </label>
       </div>
@@ -179,7 +241,7 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
 
       <label className="block">
         <span className="label">Poznámka</span>
-        <input className="input" name="note" defaultValue={initial?.note ?? ""} maxLength={500} placeholder="např. Albert, oběd s kolegy…" />
+        <input ref={noteRef} className="input" name="note" defaultValue={initial?.note ?? ""} maxLength={500} placeholder="např. Albert, oběd s kolegy…" />
       </label>
 
       {!editId && (
@@ -241,5 +303,49 @@ function TagsInput({ initial }: { initial: string[] }) {
         ))}
       </span>
     </label>
+  );
+}
+
+function ReceiptScanner({ onResult }: { onResult: (r: { amount: number | null; date: string | null; merchant: string | null }) => void }) {
+  const [state, setState] = useState<{ pct: number; stage: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const run = async (file?: File) => {
+    if (!file) return;
+    setMsg(null);
+    setState({ pct: 0, stage: "Připravuji fotku…" });
+    try {
+      const { scanReceipt } = await import("@/lib/ocr");
+      const r = await scanReceipt(file, (pct, stage) => setState({ pct, stage }));
+      onResult(r);
+      const found = [r.amount && "částku", r.date && "datum", r.merchant && "obchod"].filter(Boolean);
+      setMsg(found.length ? `Rozpoznáno: ${found.join(", ")}. Zkontroluj údaje před uložením.` : "Na fotce se nepodařilo nic rozpoznat. Zkus ostřejší fotku za lepšího světla.");
+    } catch {
+      setMsg("Rozpoznání se nezdařilo. Údaje zadej ručně.");
+    } finally {
+      setState(null);
+    }
+  };
+  return (
+    <div>
+      <label className={`btn-ghost w-full cursor-pointer ${state ? "pointer-events-none opacity-60" : ""}`}>
+        <Camera size={18} /> {state ? `${state.stage} ${state.pct ? state.pct + " %" : ""}` : "Naskenovat účtenku"}
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          aria-label="Fotka účtenky"
+          onChange={(e) => {
+            run(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      {msg && (
+        <p className="mt-2 text-sm text-muted" role="status">
+          {msg}
+        </p>
+      )}
+    </div>
   );
 }

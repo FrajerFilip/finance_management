@@ -4,14 +4,15 @@ import { PageHeader } from "@/components/header";
 import { Skeleton } from "@/components/app-shell";
 import { BackupPanel } from "@/components/backup";
 import { LockSettings } from "./lock-settings";
-import { BusinessToggle } from "./feature-settings";
+import { BusinessToggle, WastefulPicker } from "./feature-settings";
 import { useQuery } from "@/lib/store";
 import { CLOUD_ENABLED } from "@/lib/supabase/client";
 import { AccountSection, CloudMigration, DeleteAccount, PrivacySwitch, ProfileForm, ThemeSwitch } from "./settings-client";
 
 export default function SettingsPage() {
-  const { data: profile } = useQuery((r) => r.getProfile(), []);
-  if (!profile) return <Skeleton />;
+  const { data } = useQuery(async (r) => ({ profile: await r.getProfile(), categories: await r.listCategories() }), []);
+  if (!data) return <Skeleton />;
+  const { profile, categories } = data;
   return (
     <>
       <PageHeader title="Nastavení" back="/vice" />
@@ -28,6 +29,7 @@ export default function SettingsPage() {
         <section className="card space-y-4 p-4">
           <h2 className="font-semibold">Funkce</h2>
           <BusinessToggle profile={profile} />
+          <WastefulPicker profile={profile} categories={categories} />
         </section>
         <section className="card p-4">
           <h2 className="mb-3 font-semibold">Zámek aplikace</h2>

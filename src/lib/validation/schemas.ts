@@ -53,6 +53,7 @@ export const accountSchema = z.object({
   type: accountTypeSchema,
   initial_balance: signedAmountField,
   color: colorSchema,
+  currency: currencySchema.optional(),
 });
 
 export const onboardingSchema = z.object({
@@ -74,6 +75,18 @@ export const transactionSchema = z
     date: dateField,
     note: z.string().trim().max(500).default(""),
     repeat: z.enum(["none", "daily", "weekly", "monthly", "yearly"]).default("none"),
+    transfer_amount: z
+      .string()
+      .optional()
+      .transform((s, ctx) => {
+        if (!s?.trim()) return null;
+        const v = parseAmount(s);
+        if (v === null || v <= 0) {
+          ctx.addIssue({ code: "custom", message: "Zadej kladnou částku" });
+          return z.NEVER;
+        }
+        return v;
+      }),
     business: z
       .string()
       .optional()
@@ -91,6 +104,7 @@ export const transactionSchema = z
   })
   .transform((v) => ({
     ...v,
+    transfer_amount: v.type === "transfer" ? v.transfer_amount : null,
     transfer_account_id: v.type === "transfer" ? v.transfer_account_id : null,
     category_id: v.type === "transfer" ? null : v.category_id,
   }));

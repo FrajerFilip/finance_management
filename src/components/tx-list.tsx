@@ -88,7 +88,7 @@ export function TxList({ groups, currency, initialDelete }: { groups: DayGroup[]
       {error && <p className="mb-3 rounded-xl bg-expense/10 p-3 text-sm text-expense">{error}</p>}
       <div className="space-y-4">
         {visible.map((g) => {
-          const dayNet = g.items.reduce((s, v) => s + (v.tx.type === "income" ? v.tx.amount : v.tx.type === "expense" ? -v.tx.amount : 0), 0);
+          const dayNet = g.items.reduce((s, v) => s + ((v.currency ?? currency) !== currency ? 0 : v.tx.type === "income" ? v.tx.amount : v.tx.type === "expense" ? -v.tx.amount : 0), 0);
           return (
             <section key={g.date}>
               <div className="mb-1.5 flex items-baseline justify-between px-1 text-sm">

@@ -1,7 +1,7 @@
 import type { FormState } from "@/lib/validation/schemas";
 import { ACCOUNT_TYPE_LABELS } from "@/lib/types";
 
-export const CURRENCIES = ["CZK", "EUR", "USD", "GBP", "PLN"] as const;
+export const CURRENCIES = ["CZK", "EUR", "USD", "GBP", "PLN", "CHF", "HUF", "JPY", "SEK", "NOK", "DKK", "CAD", "AUD"];
 export const COLORS = ["#1f5c4a", "#2563eb", "#7c3aed", "#db2777", "#ea580c", "#ca8a04", "#0891b2", "#475569"];
 
 export function FieldError({ state, name }: { state: FormState; name: string }) {

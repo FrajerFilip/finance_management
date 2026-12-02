@@ -96,6 +96,7 @@ export interface AccountInput {
   type: AccountType;
   initial_balance: number;
   color: string;
+  currency?: string;
 }
 
 export interface CategoryInput {

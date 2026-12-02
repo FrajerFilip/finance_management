@@ -66,6 +66,14 @@ export const saveTransaction: Action = async (_, fd) => {
   const { repeat, ...v } = p.data;
   try {
     const r = repo();
+    if (v.type === "transfer") {
+      const accs = await r.listAccounts({ includeArchived: true });
+      const from = accs.find((a) => a.id === v.account_id)?.currency;
+      const to = accs.find((a) => a.id === v.transfer_account_id)?.currency;
+      if (from && to && from !== to) {
+        if (!v.transfer_amount) return { error: "Zadej, kolik se připíše na cílový účet", fieldErrors: { transfer_amount: `Zadej částku v ${to}` } };
+      } else v.transfer_amount = null;
+    }
     const rules = v.type !== "transfer" && v.note ? await r.listRules() : [];
     const categories = rules.length ? await r.listCategories() : [];
     const typeOf = new Map(categories.map((c) => [c.id, c.type]));
