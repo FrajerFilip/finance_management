@@ -5,6 +5,9 @@ import { PageHeader } from "@/components/header";
 const links = [
   { href: "/cile", icon: "🐷", label: "Spořicí cíle", text: "Na co šetříš a kolik odkládat" },
   { href: "/analyzy", icon: "📊", label: "Analýzy", text: "Trendy, průměry, kalendář útrat" },
+  { href: "/dluhy", icon: "🤝", label: "Dluhy a půjčky", text: "Kdo dluží tobě a komu dlužíš ty" },
+  { href: "/deleni", icon: "🧾", label: "Dělení útrat", text: "Společné útraty ve skupině" },
+  { href: "/podnikani", icon: "💼", label: "Podnikání (OSVČ)", text: "Firemní transakce, štítky, daňový přehled" },
   { href: "/predplatne", icon: "📺", label: "Předplatné", text: "Pravidelné výdaje měsíčně i ročně" },
   { href: "/ucty", icon: "🏦", label: "Účty", text: "Zůstatky, nové účty, archiv" },
   { href: "/kategorie", icon: "🏷️", label: "Kategorie", text: "Vlastní kategorie a podkategorie" },

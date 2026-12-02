@@ -14,7 +14,9 @@ export function TxRow({ view, currency }: { view: TxView; currency: string }) {
         <span className="block truncate font-medium">{view.title}</span>
         <span className="flex items-center gap-1 truncate text-sm text-muted">
           {tx.recurring_id && <Repeat size={12} aria-label="Opakovaná" />}
+          {tx.business && <span aria-label="Firemní">💼</span>}
           {view.subtitle}
+          {(tx.tags?.length ?? 0) > 0 && <span className="truncate"> · {tx.tags!.map((t) => "#" + t).join(" ")}</span>}
         </span>
       </span>
       <Money cents={tx.amount} currency={currency} type={tx.type} colored className="font-semibold" />

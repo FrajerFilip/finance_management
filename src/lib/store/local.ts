@@ -1,7 +1,8 @@
 import { accountBalance } from "../domain/balances";
 import { importHashes } from "../domain/csv";
 import { dueOccurrences, nextOccurrence } from "../domain/recurring";
-import type { Account, Budget, Category, CategoryRule, Goal, GoalDeposit, Profile, Recurring, Transaction } from "../types";
+import type { Account, Budget, Category, CategoryRule, Debt, DebtPayment, ExchangeRate, Goal, GoalDeposit, Profile, Recurring, SplitEntry, SplitGroup, Transaction } from "../types";
+import { validShares } from "../domain/split";
 import { matchRule } from "../domain/rules";
 import { defaultCategories } from "./defaults";
 import { BACKUP_VERSION, compareTx, matchesFilter, uuid, type Backup, type Repo, type TxFilter } from "./repo";
@@ -21,11 +22,20 @@ export interface LocalState {
   goals: Goal[];
   goal_deposits: GoalDeposit[];
   rules: CategoryRule[];
+  debts: Debt[];
+  debt_payments: DebtPayment[];
+  split_groups: SplitGroup[];
+  split_entries: SplitEntry[];
+  rates: ExchangeRate[];
 }
+
+const COLLECTIONS = ["budgets", "goals", "goal_deposits", "rules", "debts", "debt_payments", "split_groups", "split_entries", "rates"] as const;
 
 /** Doplní kolekce, které ve starších uložených datech chybí (data z Fáze 1). */
 function upgrade(s: Partial<LocalState>): LocalState {
-  return { ...emptyState(), ...s, budgets: s.budgets ?? [], goals: s.goals ?? [], goal_deposits: s.goal_deposits ?? [], rules: s.rules ?? [] } as LocalState;
+  const out = { ...emptyState(), ...s } as LocalState;
+  for (const c of COLLECTIONS) (out[c] as unknown[]) = (s[c] as unknown[] | undefined) ?? [];
+  return out;
 }
 
 /** Kam se stav ukládá – v prohlížeči IndexedDB, v testech paměť. */
@@ -46,6 +56,11 @@ export function emptyState(): LocalState {
     goals: [],
     goal_deposits: [],
     rules: [],
+    debts: [],
+    debt_payments: [],
+    split_groups: [],
+    split_entries: [],
+    rates: [],
   };
 }
 
@@ -242,6 +257,9 @@ export class LocalRepo implements Repo {
             note: r.note,
             recurring_id: r.id,
             created_at: now(),
+            business: r.business ?? false,
+            tags: r.tags ?? [],
+            transfer_amount: r.transfer_amount ?? null,
           });
           created++;
         }
@@ -285,6 +303,11 @@ export class LocalRepo implements Repo {
       goals: s.goals,
       goal_deposits: s.goal_deposits,
       rules: s.rules,
+      debts: s.debts,
+      debt_payments: s.debt_payments,
+      split_groups: s.split_groups,
+      split_entries: s.split_entries,
+      rates: s.rates,
     };
   }
 
@@ -299,6 +322,11 @@ export class LocalRepo implements Repo {
       s.goals = b.goals ?? [];
       s.goal_deposits = (b.goal_deposits ?? []).map((d) => ({ ...d, amount: Number(d.amount) }));
       s.rules = b.rules ?? [];
+      s.debts = (b.debts ?? []).map((d) => ({ ...d, amount: Number(d.amount) }));
+      s.debt_payments = (b.debt_payments ?? []).map((d) => ({ ...d, amount: Number(d.amount) }));
+      s.split_groups = b.split_groups ?? [];
+      s.split_entries = (b.split_entries ?? []).map((e) => ({ ...e, amount: Number(e.amount) }));
+      s.rates = b.rates ?? [];
     });
   }
 
@@ -402,6 +430,124 @@ export class LocalRepo implements Repo {
         }
       }
       return n;
+    });
+  }
+
+  // ---------- Fáze 3: nastavení ----------
+  updateSettings(patch: Parameters<Repo["updateSettings"]>[0]) {
+    return this.write((s) => void (s.profile = { ...s.profile, settings: { ...s.profile.settings, ...patch } }));
+  }
+
+  // ---------- Dluhy a půjčky ----------
+  async listDebts() {
+    const s = await this.read();
+    return s.debts
+      .map((d) => ({ ...d, paid: s.debt_payments.filter((p) => p.debt_id === d.id).reduce((a, p) => a + p.amount, 0) }))
+      .sort((a, b) => Number(a.closed) - Number(b.closed) || b.date.localeCompare(a.date));
+  }
+
+  saveDebt(id: string | null, data: Parameters<Repo["saveDebt"]>[1]) {
+    return this.write((s) => {
+      if (id) {
+        const d = s.debts.find((x) => x.id === id);
+        if (!d) throw new Error("Záznam nenalezen");
+        Object.assign(d, data);
+        return id;
+      }
+      const debt: Debt = { id: uuid(), ...data, closed: false, created_at: now() };
+      s.debts.push(debt);
+      return debt.id;
+    });
+  }
+
+  setDebtClosed(id: string, closed: boolean) {
+    return this.write((s) => s.debts.filter((d) => d.id === id).forEach((d) => (d.closed = closed)));
+  }
+
+  deleteDebt(id: string) {
+    return this.write((s) => {
+      s.debts = s.debts.filter((d) => d.id !== id);
+      s.debt_payments = s.debt_payments.filter((p) => p.debt_id !== id);
+    });
+  }
+
+  async listDebtPayments(debtId: string) {
+    return (await this.read()).debt_payments.filter((p) => p.debt_id === debtId).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+  }
+
+  addDebtPayment(debtId: string, amount: number, date: string, note: string) {
+    return this.write((s) => {
+      if (!s.debts.some((d) => d.id === debtId)) throw new Error("Záznam nenalezen");
+      if (!Number.isInteger(amount) || amount <= 0) throw new Error("Neplatná částka");
+      s.debt_payments.push({ id: uuid(), debt_id: debtId, amount, date, note, created_at: now() });
+    });
+  }
+
+  deleteDebtPayment(id: string) {
+    return this.write((s) => void (s.debt_payments = s.debt_payments.filter((p) => p.id !== id)));
+  }
+
+  // ---------- Dělení útrat ----------
+  async listSplitGroups() {
+    return [...(await this.read()).split_groups].sort((a, b) => Number(a.archived) - Number(b.archived) || a.created_at.localeCompare(b.created_at));
+  }
+
+  saveSplitGroup(id: string | null, data: Parameters<Repo["saveSplitGroup"]>[1]) {
+    return this.write((s) => {
+      if (id) {
+        const g = s.split_groups.find((x) => x.id === id);
+        if (!g) throw new Error("Skupina nenalezena");
+        // člena, který už má záznamy, nejde odebrat (salda by nesouhlasila)
+        const used = new Set(s.split_entries.filter((e) => e.group_id === id).flatMap((e) => [e.paid_by, ...e.shares.map((x) => x.member_id)]));
+        const removed = g.members.filter((m) => !data.members.some((n) => n.id === m.id) && used.has(m.id));
+        if (removed.length) throw new Error(`Člena ${removed[0].name} nejde odebrat – má záznamy ve skupině.`);
+        Object.assign(g, data);
+        return id;
+      }
+      const g: SplitGroup = { id: uuid(), archived: false, ...data, created_at: now() };
+      s.split_groups.push(g);
+      return g.id;
+    });
+  }
+
+  deleteSplitGroup(id: string) {
+    return this.write((s) => {
+      s.split_groups = s.split_groups.filter((g) => g.id !== id);
+      s.split_entries = s.split_entries.filter((e) => e.group_id !== id);
+    });
+  }
+
+  async listSplitEntries(groupId: string) {
+    return (await this.read()).split_entries.filter((e) => e.group_id === groupId).sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+  }
+
+  addSplitEntry(data: Parameters<Repo["addSplitEntry"]>[0]) {
+    return this.write((s) => {
+      const g = s.split_groups.find((x) => x.id === data.group_id);
+      if (!g) throw new Error("Skupina nenalezena");
+      const ids = new Set(["me", ...g.members.map((m) => m.id)]);
+      if (!ids.has(data.paid_by) || data.shares.some((x) => !ids.has(x.member_id))) throw new Error("Neznámý člen skupiny");
+      if (!validShares(data.amount, data.shares)) throw new Error("Podíly nedávají dohromady celou částku.");
+      s.split_entries.push({ id: uuid(), ...data, created_at: now() });
+    });
+  }
+
+  deleteSplitEntry(id: string) {
+    return this.write((s) => void (s.split_entries = s.split_entries.filter((e) => e.id !== id)));
+  }
+
+  // ---------- Kurzy ----------
+  async listRates() {
+    return [...(await this.read()).rates].sort((a, b) => a.currency.localeCompare(b.currency));
+  }
+
+  setRates(rates: ExchangeRate[]) {
+    return this.write((s) => {
+      for (const r of rates) {
+        if (!(r.rate > 0)) throw new Error("Kurz musí být kladný");
+        s.rates = s.rates.filter((x) => x.currency !== r.currency);
+        s.rates.push(r);
+      }
     });
   }
 

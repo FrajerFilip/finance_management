@@ -26,11 +26,11 @@ function NewTransaction() {
   // Bez sledování změn – formulář se nemá přenačítat uprostřed psaní.
   const { data } = useQuery(
     async (r) => {
-      const [accounts, categories, src] = await Promise.all([r.listAccounts(), r.listCategories(), z ? r.getTransaction(z) : null]);
+      const [accounts, categories, src, profile] = await Promise.all([r.listAccounts(), r.listCategories(), z ? r.getTransaction(z) : null, r.getProfile()]);
       let initial: Partial<Transaction> | undefined;
       if (src) initial = { ...src, date: today }; // duplikace: vše stejné, jen dnešní datum
       else if (typ === "income" || typ === "transfer") initial = { type: typ };
-      return { accounts, categories, initial };
+      return { accounts, categories, initial, business: !!profile.settings?.business_mode };
     },
     [z, typ],
   );
@@ -42,7 +42,7 @@ function NewTransaction() {
       ) : data.accounts.length === 0 ? (
         <EmptyState icon="🏦" title="Nejdřív si založ účet" href="/ucty" cta="Přidat účet" />
       ) : (
-        <TransactionForm key={z ?? "new"} accounts={data.accounts} categories={data.categories} today={today} initial={data.initial} />
+        <TransactionForm key={z ?? "new"} accounts={data.accounts} categories={data.categories} today={today} initial={data.initial} business={data.business} />
       )}
     </>
   );

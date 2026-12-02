@@ -17,6 +17,8 @@ interface Props {
   initial?: Partial<Transaction>;
   editId?: string;
   back?: "list" | "home";
+  /** Režim podnikání – zobrazí přepínač Firemní a štítky. */
+  business?: boolean;
 }
 
 const TYPES: { v: TransactionType; l: string }[] = [
@@ -25,11 +27,12 @@ const TYPES: { v: TransactionType; l: string }[] = [
   { v: "transfer", l: "Převod" },
 ];
 
-export function TransactionForm({ accounts, categories, today, initial, editId, back = "home" }: Props) {
+export function TransactionForm({ accounts, categories, today, initial, editId, back = "home", business = false }: Props) {
   const [state, action, pending] = useFormAction(saveTransaction);
   const [type, setType] = useState<TransactionType>(initial?.type ?? "expense");
   const [categoryId, setCategoryId] = useState<string | null>(initial?.category_id ?? null);
   const [accountId, setAccountId] = useState(initial?.account_id ?? accounts[0]?.id ?? "");
+  const [isBusiness, setIsBusiness] = useState(!!initial?.business);
 
   const active = categories.filter((c) => !c.archived || c.id === categoryId);
   const mains = active.filter((c) => !c.parent_id && c.type === type);
@@ -160,6 +163,20 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
         </label>
       </div>
 
+      {(business || initial?.business || (initial?.tags?.length ?? 0) > 0) && (
+        <div className="space-y-3 rounded-xl border border-line p-3">
+          <input type="hidden" name="business" value={isBusiness ? "1" : ""} />
+          <label className="flex items-center justify-between gap-3">
+            <span>
+              <span className="block font-medium">💼 Firemní transakce</span>
+              <span className="block text-xs text-muted">Započítá se do přehledu podnikání (OSVČ)</span>
+            </span>
+            <input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={isBusiness} onChange={(e) => setIsBusiness(e.target.checked)} />
+          </label>
+          <TagsInput initial={initial?.tags ?? []} />
+        </div>
+      )}
+
       <label className="block">
         <span className="label">Poznámka</span>
         <input className="input" name="note" defaultValue={initial?.note ?? ""} maxLength={500} placeholder="např. Albert, oběd s kolegy…" />
@@ -204,5 +221,25 @@ export function TransactionForm({ accounts, categories, today, initial, editId, 
         </div>
       )}
     </form>
+  );
+}
+
+const TAG_SUGGESTIONS = ["faktura", "daňově uznatelné", "neuznatelné", "auto", "kancelář", "zálohy"];
+
+function TagsInput({ initial }: { initial: string[] }) {
+  const [value, setValue] = useState(initial.join(", "));
+  const current = value.split(",").map((t) => t.trim().toLowerCase());
+  return (
+    <label className="block">
+      <span className="label">Štítky (oddělené čárkou)</span>
+      <input className="input" name="tags" value={value} onChange={(e) => setValue(e.target.value)} placeholder="např. faktura, auto" />
+      <span className="mt-2 flex flex-wrap gap-1.5">
+        {TAG_SUGGESTIONS.filter((t) => !current.includes(t)).map((t) => (
+          <button key={t} type="button" className="rounded-full border border-line px-2.5 py-1 text-xs" onClick={() => setValue(value.trim() ? `${value.replace(/,\s*$/, "")}, ${t}` : t)}>
+            + {t}
+          </button>
+        ))}
+      </span>
+    </label>
   );
 }

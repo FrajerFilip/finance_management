@@ -7,6 +7,8 @@ export interface TxLike {
   transfer_account_id?: string | null;
   category_id?: string | null;
   date: string;
+  /** převod mezi měnami: částka připsaná na cílový účet */
+  transfer_amount?: number | null;
 }
 
 /** Vliv jedné transakce na zůstatek daného účtu. */
@@ -18,7 +20,7 @@ export function balanceEffect(tx: TxLike, accountId: string): number {
       return tx.account_id === accountId ? -tx.amount : 0;
     case "transfer":
       if (tx.account_id === accountId) return -tx.amount;
-      if (tx.transfer_account_id === accountId) return tx.amount;
+      if (tx.transfer_account_id === accountId) return tx.transfer_amount ?? tx.amount;
       return 0;
   }
 }

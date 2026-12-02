@@ -1,8 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { importHashes } from "../domain/csv";
 import { dueOccurrences, nextOccurrence } from "../domain/recurring";
-import type { Account, Budget, Category, CategoryRule, Goal, GoalDeposit, Profile, Recurring, Transaction } from "../types";
+import type { Account, Budget, Category, CategoryRule, Debt, DebtPayment, ExchangeRate, Goal, GoalDeposit, Profile, Recurring, SplitEntry, SplitGroup, Transaction } from "../types";
 import { matchRule } from "../domain/rules";
+import { validShares } from "../domain/split";
 import { BACKUP_VERSION, type Backup, type Repo, type TxFilter } from "./repo";
 
 const num = <T extends { amount: number }>(x: T): T => ({ ...x, amount: Number(x.amount) });
@@ -108,6 +109,8 @@ export class CloudRepo implements Repo {
     if (f.categoryIds) q = q.in("category_id", f.categoryIds);
     if (f.min != null) q = q.gte("amount", f.min);
     if (f.max != null) q = q.lte("amount", f.max);
+    if (f.business !== undefined) q = q.eq("business", f.business);
+    if (f.tag) q = q.contains("tags", [f.tag]);
     if (f.q) q = q.ilike("note", `%${f.q.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
     q = q.order("date", { ascending: false }).order("created_at", { ascending: false });
     const limit = f.limit ?? 10000;
@@ -188,6 +191,9 @@ export class CloudRepo implements Repo {
           date,
           note: r.note,
           recurring_id: r.id,
+          business: r.business ?? false,
+          tags: r.tags ?? [],
+          transfer_amount: r.transfer_amount ?? null,
         }));
         // Unikátní index (recurring_id, date) brání duplicitám i při souběhu dvou zařízení.
         const { error } = await this.sb.from("transactions").upsert(rows, { onConflict: "recurring_id,date", ignoreDuplicates: true });
@@ -215,7 +221,7 @@ export class CloudRepo implements Repo {
   }
 
   async exportBackup(): Promise<Backup> {
-    const [profile, accounts, categories, transactions, recurring, budgets, goals, deposits, rules] = await Promise.all([
+    const [profile, accounts, categories, transactions, recurring, budgets, goals, deposits, rules, debts, debtPayments, groups, entries, rates] = await Promise.all([
       this.getProfile(),
       this.listAccounts({ includeArchived: true }),
       this.listCategories(),
@@ -225,6 +231,11 @@ export class CloudRepo implements Repo {
       this.listGoals(),
       this.sb.from("goal_deposits").select("*"),
       this.listRules(),
+      this.listDebts(),
+      this.sb.from("debt_payments").select("*"),
+      this.listSplitGroups(),
+      this.sb.from("split_entries").select("*"),
+      this.listRates(),
     ]);
     const { id: _id, ...p } = profile;
     return {
@@ -240,6 +251,11 @@ export class CloudRepo implements Repo {
       goals: goals.map(({ saved: _s, ...g }) => g),
       goal_deposits: (check(deposits) as GoalDeposit[]).map(num),
       rules,
+      debts: debts.map(({ paid: _p, ...d }) => d),
+      debt_payments: (check(debtPayments) as DebtPayment[]).map(num),
+      split_groups: groups,
+      split_entries: (check(entries) as SplitEntry[]).map(num),
+      rates,
     };
   }
 
@@ -256,6 +272,9 @@ export class CloudRepo implements Repo {
     // Prázdný účet: smažeme výchozí kategorie a případný účet z onboardingu, nahradíme je zálohou.
     check(await this.sb.from("accounts").delete().eq("user_id", user_id));
     check(await this.sb.from("goals").delete().eq("user_id", user_id));
+    check(await this.sb.from("debts").delete().eq("user_id", user_id));
+    check(await this.sb.from("split_groups").delete().eq("user_id", user_id));
+    check(await this.sb.from("exchange_rates").delete().eq("user_id", user_id));
     check(await this.sb.from("categories").delete().eq("user_id", user_id)); // kaskádně i rozpočty a pravidla
     const ins = async (table: string, rows: object[]) => {
       for (let i = 0; i < rows.length; i += CHUNK) check(await this.sb.from(table).insert(rows.slice(i, i + CHUNK).map((r) => ({ ...r, user_id }))));
@@ -274,7 +293,7 @@ export class CloudRepo implements Repo {
     await ins(
       "recurring",
       b.recurring.map((r) => ({
-        ...pick(r, ["type", "amount", "note", "frequency", "interval_count", "start_date", "next_date", "end_date", "active"]),
+        ...pick(r, ["type", "amount", "note", "frequency", "interval_count", "start_date", "next_date", "end_date", "active", "business", "tags", "transfer_amount"]),
         id: map(r.id),
         account_id: map(r.account_id),
         transfer_account_id: map(r.transfer_account_id),
@@ -292,7 +311,7 @@ export class CloudRepo implements Repo {
     await ins(
       "transactions",
       b.transactions.map((t) => ({
-        ...pick(t, ["type", "amount", "date", "note", "created_at"]),
+        ...pick(t, ["type", "amount", "date", "note", "created_at", "business", "tags", "transfer_amount"]),
         import_hash: newHash.get(t.id) ?? null,
         id: map(t.id),
         account_id: map(t.account_id),
@@ -317,7 +336,24 @@ export class CloudRepo implements Repo {
       "goal_deposits",
       (b.goal_deposits ?? []).filter((d) => ids.has(d.goal_id)).map((d) => ({ ...pick(d, ["amount", "date", "note", "created_at"]), id: map(d.id), goal_id: map(d.goal_id) })),
     );
-    check(await this.sb.from("profiles").upsert({ id: user_id, currency: b.profile.currency, monthly_income: b.profile.monthly_income, monthly_budget: b.profile.monthly_budget, onboarded_at: b.profile.onboarded_at ?? new Date().toISOString() }));
+    await ins(
+      "debts",
+      (b.debts ?? []).map((d) => ({ ...pick(d, ["direction", "person", "title", "amount", "currency", "date", "due_date", "closed", "created_at"]), id: map(d.id) })),
+    );
+    await ins(
+      "debt_payments",
+      (b.debt_payments ?? []).filter((p) => ids.has(p.debt_id)).map((p) => ({ ...pick(p, ["amount", "date", "note", "created_at"]), id: map(p.id), debt_id: map(p.debt_id) })),
+    );
+    await ins(
+      "split_groups",
+      (b.split_groups ?? []).map((g) => ({ ...pick(g, ["name", "members", "currency", "archived", "created_at"]), id: map(g.id) })),
+    );
+    await ins(
+      "split_entries",
+      (b.split_entries ?? []).filter((e) => ids.has(e.group_id)).map((e) => ({ ...pick(e, ["kind", "title", "amount", "date", "paid_by", "shares", "created_at"]), id: map(e.id), group_id: map(e.group_id) })),
+    );
+    await ins("exchange_rates", (b.rates ?? []).map((r) => pick(r, ["currency", "rate", "date", "source"])));
+    check(await this.sb.from("profiles").upsert({ id: user_id, settings: b.profile.settings ?? {}, currency: b.profile.currency, monthly_income: b.profile.monthly_income, monthly_budget: b.profile.monthly_budget, onboarded_at: b.profile.onboarded_at ?? new Date().toISOString() }));
     this.changed();
   }
 
@@ -405,6 +441,110 @@ export class CloudRepo implements Repo {
     }
     if (n) this.changed();
     return n;
+  }
+
+  // ---------- Fáze 3: nastavení ----------
+  async updateSettings(patch: Parameters<Repo["updateSettings"]>[0]) {
+    const p = await this.getProfile();
+    check(await this.sb.from("profiles").update({ settings: { ...(p.settings ?? {}), ...patch } }).eq("id", p.id));
+    this.changed();
+  }
+
+  // ---------- Dluhy a půjčky ----------
+  async listDebts() {
+    const [debts, totals] = await Promise.all([this.sb.from("debts").select("*").order("closed").order("date", { ascending: false }), this.sb.from("debt_totals").select("debt_id, paid")]);
+    const paid = new Map((check(totals) ?? []).map((t) => [t.debt_id as string, Number(t.paid)]));
+    return (check(debts) as Debt[]).map((d) => ({ ...num(d), paid: paid.get(d.id) ?? 0 }));
+  }
+
+  async saveDebt(id: string | null, data: Parameters<Repo["saveDebt"]>[1]) {
+    let debtId = id;
+    if (id) check(await this.sb.from("debts").update(data).eq("id", id));
+    else debtId = check(await this.sb.from("debts").insert({ ...data, user_id: await this.uid() }).select("id").single())!.id;
+    this.changed();
+    return debtId!;
+  }
+
+  async setDebtClosed(id: string, closed: boolean) {
+    check(await this.sb.from("debts").update({ closed }).eq("id", id));
+    this.changed();
+  }
+
+  async deleteDebt(id: string) {
+    check(await this.sb.from("debts").delete().eq("id", id));
+    this.changed();
+  }
+
+  async listDebtPayments(debtId: string) {
+    const data = check(await this.sb.from("debt_payments").select("*").eq("debt_id", debtId).order("date", { ascending: false }).order("created_at", { ascending: false })) as DebtPayment[];
+    return data.map(num);
+  }
+
+  async addDebtPayment(debtId: string, amount: number, date: string, note: string) {
+    check(await this.sb.from("debt_payments").insert({ user_id: await this.uid(), debt_id: debtId, amount, date, note }));
+    this.changed();
+  }
+
+  async deleteDebtPayment(id: string) {
+    check(await this.sb.from("debt_payments").delete().eq("id", id));
+    this.changed();
+  }
+
+  // ---------- Dělení útrat ----------
+  async listSplitGroups() {
+    return check(await this.sb.from("split_groups").select("*").order("archived").order("created_at")) as SplitGroup[];
+  }
+
+  async saveSplitGroup(id: string | null, data: Parameters<Repo["saveSplitGroup"]>[1]) {
+    let groupId = id;
+    if (id) {
+      const entries = await this.listSplitEntries(id);
+      const used = new Set(entries.flatMap((e) => [e.paid_by, ...e.shares.map((x) => x.member_id)]));
+      const current = (await this.listSplitGroups()).find((g) => g.id === id);
+      const removed = (current?.members ?? []).filter((m) => !data.members.some((n) => n.id === m.id) && used.has(m.id));
+      if (removed.length) throw new Error(`Člena ${removed[0].name} nejde odebrat – má záznamy ve skupině.`);
+      check(await this.sb.from("split_groups").update(data).eq("id", id));
+    } else groupId = check(await this.sb.from("split_groups").insert({ ...data, user_id: await this.uid() }).select("id").single())!.id;
+    this.changed();
+    return groupId!;
+  }
+
+  async deleteSplitGroup(id: string) {
+    check(await this.sb.from("split_groups").delete().eq("id", id));
+    this.changed();
+  }
+
+  async listSplitEntries(groupId: string) {
+    const data = check(await this.sb.from("split_entries").select("*").eq("group_id", groupId).order("date", { ascending: false }).order("created_at", { ascending: false })) as SplitEntry[];
+    return data.map(num);
+  }
+
+  async addSplitEntry(data: Parameters<Repo["addSplitEntry"]>[0]) {
+    const g = (await this.listSplitGroups()).find((x) => x.id === data.group_id);
+    if (!g) throw new Error("Skupina nenalezena");
+    const idsOk = new Set(["me", ...g.members.map((m) => m.id)]);
+    if (!idsOk.has(data.paid_by) || data.shares.some((x) => !idsOk.has(x.member_id))) throw new Error("Neznámý člen skupiny");
+    if (!validShares(data.amount, data.shares)) throw new Error("Podíly nedávají dohromady celou částku.");
+    check(await this.sb.from("split_entries").insert({ ...data, user_id: await this.uid() }));
+    this.changed();
+  }
+
+  async deleteSplitEntry(id: string) {
+    check(await this.sb.from("split_entries").delete().eq("id", id));
+    this.changed();
+  }
+
+  // ---------- Kurzy ----------
+  async listRates() {
+    const data = check(await this.sb.from("exchange_rates").select("currency, rate, date, source").order("currency")) as ExchangeRate[];
+    return data.map((r) => ({ ...r, rate: Number(r.rate) }));
+  }
+
+  async setRates(rates: ExchangeRate[]) {
+    if (rates.some((r) => !(r.rate > 0))) throw new Error("Kurz musí být kladný");
+    const user_id = await this.uid();
+    check(await this.sb.from("exchange_rates").upsert(rates.map((r) => ({ ...r, user_id })), { onConflict: "user_id,currency" }));
+    this.changed();
   }
 
   async deleteAll() {

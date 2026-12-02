@@ -4,7 +4,7 @@ import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { repo } from "./store";
 import { todayISO } from "./domain/dates";
-import { accountSchema, budgetSchema, categorySchema, depositSchema, formErrors, goalSchema, onboardingSchema, ruleSchema, transactionSchema, type FormState } from "./validation/schemas";
+import { accountSchema, budgetSchema, debtPaymentSchema, debtSchema, categorySchema, depositSchema, formErrors, goalSchema, onboardingSchema, ruleSchema, transactionSchema, type FormState } from "./validation/schemas";
 import { matchRule, normalizeText, suggestRuleText } from "./domain/rules";
 
 const form = (fd: FormData) => Object.fromEntries([...fd.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""]));
@@ -139,6 +139,29 @@ export const saveRule: Action = async (_, fd) => {
   if (!p.success) return formErrors(p.error);
   try {
     await repo().saveRule(id(fd), p.data);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+};
+
+// ---------- Fáze 3 ----------
+export const saveDebt: Action = async (_, fd) => {
+  const p = debtSchema.safeParse(form(fd));
+  if (!p.success) return formErrors(p.error);
+  try {
+    const debtId = await repo().saveDebt(id(fd), p.data);
+    return { ok: true, redirect: id(fd) ? undefined : `/dluhy/detail?id=${debtId}` };
+  } catch (e) {
+    return fail(e);
+  }
+};
+
+export const addDebtPayment: Action = async (_, fd) => {
+  const p = debtPaymentSchema.safeParse(form(fd));
+  if (!p.success) return formErrors(p.error);
+  try {
+    await repo().addDebtPayment(p.data.debt_id, p.data.amount, p.data.date, p.data.note);
     return { ok: true };
   } catch (e) {
     return fail(e);

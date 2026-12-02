@@ -1,4 +1,4 @@
-import type { Account, AccountType, AccountWithBalance, Budget, Category, CategoryRule, CategoryType, Goal, GoalDeposit, GoalWithSaved, Profile, Recurring, RecurringFrequency, Transaction, TransactionType } from "../types";
+import type { Account, AccountType, AccountWithBalance, Budget, Category, CategoryRule, CategoryType, Debt, DebtDirection, DebtPayment, DebtWithPaid, ExchangeRate, Goal, GoalDeposit, GoalWithSaved, Profile, ProfileSettings, Recurring, RecurringFrequency, SplitEntry, SplitGroup, SplitMember, Transaction, TransactionType } from "../types";
 import type { ImportedRow } from "../domain/csv";
 
 /**
@@ -54,6 +54,28 @@ export interface Repo {
   /** Doplní kategorii nezařazeným transakcím podle pravidel. Vrací počet změněných. */
   applyRules(): Promise<number>;
 
+  // ---------- Fáze 3 ----------
+  updateSettings(patch: Partial<ProfileSettings>): Promise<void>;
+
+  listDebts(): Promise<DebtWithPaid[]>;
+  saveDebt(id: string | null, data: DebtInput): Promise<string>;
+  setDebtClosed(id: string, closed: boolean): Promise<void>;
+  deleteDebt(id: string): Promise<void>;
+  listDebtPayments(debtId: string): Promise<DebtPayment[]>;
+  addDebtPayment(debtId: string, amount: number, date: string, note: string): Promise<void>;
+  deleteDebtPayment(id: string): Promise<void>;
+
+  listSplitGroups(): Promise<SplitGroup[]>;
+  saveSplitGroup(id: string | null, data: SplitGroupInput): Promise<string>;
+  deleteSplitGroup(id: string): Promise<void>;
+  listSplitEntries(groupId: string): Promise<SplitEntry[]>;
+  addSplitEntry(data: SplitEntryInput): Promise<void>;
+  deleteSplitEntry(id: string): Promise<void>;
+
+  listRates(): Promise<ExchangeRate[]>;
+  /** Uloží kurz měny (CZK za 1 jednotku); jeden aktuální kurz na měnu. */
+  setRates(rates: ExchangeRate[]): Promise<void>;
+
   exportBackup(): Promise<Backup>;
   /** Obnoví zálohu. Lokálně nahradí vše; v cloudu jen do prázdného účtu. */
   restoreBackup(b: Backup): Promise<void>;
@@ -92,9 +114,39 @@ export interface TxInput {
   category_id: string | null;
   date: string;
   note: string;
+  business?: boolean;
+  tags?: string[];
+  transfer_amount?: number | null;
 }
 
 export type ImportRow = ImportedRow & { category_id?: string | null };
+
+export interface DebtInput {
+  direction: DebtDirection;
+  person: string;
+  title: string;
+  amount: number;
+  currency: string;
+  date: string;
+  due_date: string | null;
+}
+
+export interface SplitGroupInput {
+  name: string;
+  members: SplitMember[];
+  currency: string;
+  archived?: boolean;
+}
+
+export interface SplitEntryInput {
+  group_id: string;
+  kind: "expense" | "settlement";
+  title: string;
+  amount: number;
+  date: string;
+  paid_by: string;
+  shares: { member_id: string; amount: number }[];
+}
 
 export interface GoalInput {
   name: string;
@@ -120,9 +172,12 @@ export interface TxFilter {
   max?: number;
   q?: string;
   limit?: number;
+  /** Fáze 3: jen firemní (true) / jen osobní (false) */
+  business?: boolean;
+  tag?: string;
 }
 
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 
 export interface Backup {
   app: "finance";
@@ -138,6 +193,12 @@ export interface Backup {
   goals?: Goal[];
   goal_deposits?: GoalDeposit[];
   rules?: CategoryRule[];
+  // od verze 3 (Fáze 3)
+  debts?: Debt[];
+  debt_payments?: DebtPayment[];
+  split_groups?: SplitGroup[];
+  split_entries?: SplitEntry[];
+  rates?: ExchangeRate[];
 }
 
 export function isBackup(x: unknown): x is Backup {
@@ -155,6 +216,8 @@ export function matchesFilter(t: Transaction, f: TxFilter): boolean {
   if (f.min != null && t.amount < f.min) return false;
   if (f.max != null && t.amount > f.max) return false;
   if (f.q && !t.note.toLocaleLowerCase("cs").includes(f.q.toLocaleLowerCase("cs"))) return false;
+  if (f.business !== undefined && !!t.business !== f.business) return false;
+  if (f.tag && !(t.tags ?? []).includes(f.tag)) return false;
   return true;
 }
 

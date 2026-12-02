@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseAmount } from "../domain/money";
 import { isValidISODate } from "../domain/dates";
+import { parseTags } from "../domain/business";
 
 /** Kladná částka zadaná textem → haléře. */
 export const amountField = z
@@ -73,6 +74,14 @@ export const transactionSchema = z
     date: dateField,
     note: z.string().trim().max(500).default(""),
     repeat: z.enum(["none", "daily", "weekly", "monthly", "yearly"]).default("none"),
+    business: z
+      .string()
+      .optional()
+      .transform((v) => v === "1"),
+    tags: z
+      .string()
+      .optional()
+      .transform((v) => parseTags(v ?? "")),
   })
   .superRefine((v, ctx) => {
     if (v.type === "transfer") {
@@ -151,4 +160,28 @@ export const depositSchema = z.object({
 export const ruleSchema = z.object({
   match_text: z.string().trim().min(2, "Zadej aspoň 2 znaky").max(60),
   category_id: uuid,
+});
+
+// ---------- Fáze 3 ----------
+const optionalDate = z
+  .string()
+  .optional()
+  .transform((s) => (s ? s : null))
+  .pipe(dateField.nullable());
+
+export const debtSchema = z.object({
+  direction: z.enum(["owed_to_me", "i_owe"]),
+  person: z.string().trim().min(1, "Zadej jméno").max(60),
+  title: z.string().trim().max(120).default(""),
+  amount: amountField,
+  currency: currencySchema,
+  date: dateField,
+  due_date: optionalDate,
+});
+
+export const debtPaymentSchema = z.object({
+  debt_id: uuid,
+  amount: amountField,
+  date: dateField,
+  note: z.string().trim().max(200).default(""),
 });

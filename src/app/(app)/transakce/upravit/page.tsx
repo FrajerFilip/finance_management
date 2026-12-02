@@ -21,8 +21,8 @@ function EditTransaction() {
   const id = useSearchParams().get("id") ?? "";
   const { data, loading } = useQuery(
     async (r) => {
-      const [tx, accounts, categories] = await Promise.all([r.getTransaction(id), r.listAccounts({ includeArchived: true }), r.listCategories()]);
-      return { tx, accounts, categories };
+      const [tx, accounts, categories, profile] = await Promise.all([r.getTransaction(id), r.listAccounts({ includeArchived: true }), r.listCategories(), r.getProfile()]);
+      return { tx, accounts, categories, business: !!profile.settings?.business_mode };
     },
     [id],
   );
@@ -36,7 +36,7 @@ function EditTransaction() {
       ) : (
         <>
           {data.tx.recurring_id && <p className="mb-4 rounded-xl bg-surface-2 p-3 text-sm">Tato transakce vznikla z opakované platby. Změna se týká jen tohoto výskytu.</p>}
-          <TransactionForm key={data.tx.id} accounts={data.accounts} categories={data.categories} today={todayISO()} initial={data.tx} editId={data.tx.id} back="list" />
+          <TransactionForm key={data.tx.id} accounts={data.accounts} categories={data.categories} today={todayISO()} initial={data.tx} editId={data.tx.id} back="list" business={data.business} />
         </>
       )}
     </>

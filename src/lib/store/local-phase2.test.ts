@@ -73,7 +73,7 @@ describe("LocalRepo – Fáze 2", () => {
     await r.addGoalDeposit(g, 50, "2026-12-01", "");
     await r.saveRule(null, { match_text: "x", category_id: food });
     const b = await r.exportBackup();
-    expect(b.version).toBe(2);
+    expect(b.version).toBeGreaterThanOrEqual(2);
     await r.deleteAll();
     await r.restoreBackup(JSON.parse(JSON.stringify(b)));
     expect((await r.listGoals())[0].saved).toBe(50);

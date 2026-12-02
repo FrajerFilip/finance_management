@@ -19,7 +19,7 @@ import { makeTxViewer } from "@/lib/lookup";
 import { TX_TYPE_LABELS } from "@/lib/types";
 
 const LIMIT = 1000;
-const FILTER_KEYS = ["typ", "ucet", "kategorie", "min", "max", "q", "od", "do"];
+const FILTER_KEYS = ["typ", "ucet", "kategorie", "min", "max", "q", "od", "do", "rozsah", "stitek"];
 
 export default function TransactionsPage() {
   return (
@@ -51,6 +51,9 @@ function Transactions() {
       if (min !== null) f.min = Math.abs(min);
       if (max !== null) f.max = Math.abs(max);
       if (q) f.q = q;
+      if (sp.rozsah === "firemni") f.business = true;
+      if (sp.rozsah === "osobni") f.business = false;
+      if (sp.stitek) f.tag = sp.stitek;
       return { profile, accounts, categories, txs: await r.queryTransactions(f) };
     },
     [params.toString()],
@@ -145,6 +148,22 @@ function Transactions() {
                 ))}
               </select>
             </label>
+            {(profile.settings?.business_mode || sp.rozsah || sp.stitek) && (
+              <>
+                <label>
+                  <span className="label">Osobní / firemní</span>
+                  <select className="input" name="rozsah" defaultValue={sp.rozsah ?? ""}>
+                    <option value="">Vše</option>
+                    <option value="osobni">Osobní</option>
+                    <option value="firemni">Firemní</option>
+                  </select>
+                </label>
+                <label>
+                  <span className="label">Štítek</span>
+                  <input className="input" name="stitek" defaultValue={sp.stitek ?? ""} placeholder="např. faktura" />
+                </label>
+              </>
+            )}
             <label>
               <span className="label">Částka od</span>
               <input className="input num" name="min" inputMode="decimal" defaultValue={sp.min ?? ""} />
